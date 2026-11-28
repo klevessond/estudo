@@ -20,6 +20,7 @@ def buscar_realizado_campanha(
     data_inicio: date,
     data_fim: date,
     cod_vendedores: Optional[Iterable[int]] = None,
+    unidades_gestoras: Optional[Iterable[int]] = None,
 ) -> List[Dict[str, Any]]:
     """
     Realizado por vendedor dentro do escopo da campanha, nas 3 medidas:
@@ -36,6 +37,10 @@ def buscar_realizado_campanha(
     Mesmas condições dos relatórios "vendas por produto/fabricante x vendedor":
     PedidoVenda.Status = 0, NaturezaOperacao.Venda = 1, embalagem não retornável
     e unidade gestora do usuário ESIGMA (mesmo filtro usado em vendas_service).
+
+    `unidades_gestoras`: UGs da campanha. Quando informadas, só vendas dessas UGs
+    entram (sempre cruzadas com as UGs do ESIGMA, então nunca ampliam o acesso).
+    Vazio/None = todas as UGs do ESIGMA (campanhas antigas, sem UG cadastrada).
 
     Retorno: [{"CodVendedor", "Peso", "Financeiro", "Quantidade"}, ...]
     """
@@ -60,6 +65,12 @@ def buscar_realizado_campanha(
         vend_filter = f"AND PV.CodVendedor IN ({','.join(['?'] * len(vend))})"
         params.extend(vend)
 
+    ugs = sorted({int(u) for u in (unidades_gestoras or []) if u is not None})
+    ug_filter = ""
+    if ugs:
+        ug_filter = f"AND PV.UnidGestora IN ({','.join(['?'] * len(ugs))})"
+        params.extend(ugs)
+
     sql = f"""
         SELECT
             PV.CodVendedor,
@@ -79,6 +90,7 @@ def buscar_realizado_campanha(
           AND MAT.CodFabricante = ?
           AND {campo_escopo} IN ({ph_refs})
           {vend_filter}
+          {ug_filter}
         GROUP BY PV.CodVendedor
     """
 
@@ -141,3 +153,13 @@ def buscar_grupos(cod_fabricante: int, termo: str = "", limit: int = 50) -> List
         ORDER BY G.Grupo
     """
     return query_all(sql, [int(cod_fabricante), f"%{termo}%"])
+
+def buscar_unidades_gestoras() -> List[Dict[str, Any]]:
+    """Unidades gestoras que o usuário ESIGMA enxerga (as mesmas do realizado)."""
+    sql = """
+        SELECT UG.UnidGestora, UG.Unidade
+        FROM UnidadeGestora UG
+        WHERE UG.UnidGestora IN (SELECT UnidGestora FROM UserUsuarioUnidade WHERE ID = 'ESIGMA')
+        ORDER BY UG.UnidGestora
+    """
+    return query_all(sql)

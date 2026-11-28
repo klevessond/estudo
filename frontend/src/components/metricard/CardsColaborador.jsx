@@ -8,7 +8,7 @@ import { useAuth } from '../../contexts/auth';
 import CardDiarioNecessarioVendedor from './CardDiarioNecessarioVendedor';
 // jsPDF está disponível via CDN no bundle ou pode ser importado assim:
 // npm install jspdf jspdf-autotable
-import jsPDF from 'jspdf';
+import { criarPdfComLogo } from '../../utils/pdfBase';
 import autoTable from 'jspdf-autotable';
 
 const CardsColaborador = ({ colaborador, objetivosVendedores, periodoSelecionado, vendedoresList = [], onNavegar, projecoesPorVendedor = {} }) => {
@@ -227,9 +227,9 @@ useEffect(() => {
 
 }, [modalMixAberto, mostrarNaoVendidos, criterioValor, codFuncionario, periodoSelecionado]);
 
-  const exportarMixPDF = () => {
+  const exportarMixPDF = async () => {
     // eslint-disable-next-line no-undef
-    const doc = new jsPDF();
+    const doc = await criarPdfComLogo();
     const titulo = mostrarNaoVendidos ? 'Produtos Não Vendidos' : 'Produtos Vendidos';
     const criterioLabel = criterioValor ? 'Valor Financeiro' : 'Quantidade';
     const nomeVendedor = colaborador?.colaborador || 'Vendedor';
@@ -271,9 +271,9 @@ useEffect(() => {
     doc.save(`mix_${nomeVendedor.replace(/\s+/g, '_')}_${periodoSelecionado?.de}.pdf`);
   };
 
-const exportarPosicaoPDF = () => {
+const exportarPosicaoPDF = async () => {
     // 1. Usa o jsPDF importado diretamente do topo do arquivo
-    const doc = new jsPDF();
+    const doc = await criarPdfComLogo();
     const titulo = mostrarNaoPositivados ? 'Clientes Não Positivados' : 'Clientes Positivados';
     const nomeVendedor = colaborador?.colaborador || 'Vendedor';
 
@@ -304,8 +304,8 @@ const exportarPosicaoPDF = () => {
     doc.save(`positivacao_${nomeVendedor.replace(/\s+/g, '_')}_${periodoSelecionado?.de}.pdf`);
   };
 
-  const exportarPreVendaPDF = () => {
-    const doc = new jsPDF();
+  const exportarPreVendaPDF = async () => {
+    const doc = await criarPdfComLogo();
     const nomeVendedor = colaborador?.colaborador || 'Vendedor';
 
     doc.setFontSize(14);
@@ -349,8 +349,8 @@ const exportarPosicaoPDF = () => {
     doc.save(`pre_venda_${nomeVendedor.replace(/\s+/g, '_')}_${periodoSelecionado?.de}.pdf`);
   };
 
-  const exportarItensPreVendaPDF = () => {
-    const doc = new jsPDF();
+  const exportarItensPreVendaPDF = async () => {
+    const doc = await criarPdfComLogo();
     const nomeVendedor = colaborador?.colaborador || 'Vendedor';
     const cliente = preVendaSelecionada?.Cliente || '';
 
@@ -386,8 +386,8 @@ const exportarPosicaoPDF = () => {
     doc.save(`pre_venda_itens_${nomeVendedor.replace(/\s+/g, '_')}_${preVendaSelecionada?.CodPocketDocumento}.pdf`);
   };
 
-  const exportarRupturaPDF = () => {
-    const doc = new jsPDF();
+  const exportarRupturaPDF = async () => {
+    const doc = await criarPdfComLogo();
     const nomeVendedor = colaborador?.colaborador || 'Vendedor';
 
     doc.setFontSize(14);

@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import ObjetivoMensal, Profile, ObjetivoMixNivel, Feriado, CampanhaVenda, CampanhaVendaObjetivo,CampanhaVendaItem
+from .models import ObjetivoMensal, Profile, ObjetivoMixNivel, Feriado, CampanhaVenda, CampanhaVendaObjetivo,CampanhaVendaItem, CampanhaVendaUnidade
 from django.contrib.auth.models import User
 from django.db import transaction
 from django.contrib.auth.password_validation import validate_password
@@ -127,6 +127,15 @@ class CampanhaVendaItemSerializer(serializers.ModelSerializer):
         read_only_fields = ['id']
 
 
+class CampanhaVendaUnidadeSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CampanhaVendaUnidade
+        fields = ['id', 'unid_gestora', 'nome_unidade']
+        read_only_fields = ['id']
+        # unicidade (campanha, UG) é garantida em _salvar_unidades, que ignora repetidas
+        validators = []
+
+
 class CampanhaVendaObjetivoSerializer(serializers.ModelSerializer):
     class Meta:
         model = CampanhaVendaObjetivo
@@ -150,6 +159,7 @@ class CampanhaVendaObjetivoSerializer(serializers.ModelSerializer):
 
 class CampanhaVendaSerializer(serializers.ModelSerializer):
     itens        = CampanhaVendaItemSerializer(many=True, required=False)
+    unidades     = CampanhaVendaUnidadeSerializer(many=True, required=False)
     objetivos    = CampanhaVendaObjetivoSerializer(many=True, read_only=True)
     tipo_display = serializers.CharField(source='get_tipo_display', read_only=True)
 
@@ -159,7 +169,7 @@ class CampanhaVendaSerializer(serializers.ModelSerializer):
             'id', 'nome', 'tipo', 'tipo_display',
             'cod_fabricante', 'nome_fabricante',
             'data_inicio', 'data_fim', 'ativa', 'descricao', 'criado_em',
-            'itens', 'objetivos',
+            'itens', 'unidades', 'objetivos',
         ]
         extra_kwargs = {'cod_fabricante': {'required': True, 'allow_null': False}}
 
@@ -174,6 +184,12 @@ class CampanhaVendaSerializer(serializers.ModelSerializer):
         if inst is None or 'itens' in attrs:
             if not attrs.get('itens'):
                 raise serializers.ValidationError({'itens': 'Informe ao menos um material/grupo para a campanha.'})
+
+        # A UG é obrigatória ao criar e, se for enviada na edição, não pode ficar vazia.
+        # (Campanhas antigas sem UG seguem válidas até alguém editá-las e informar a UG.)
+        if inst is None or 'unidades' in attrs:
+            if not attrs.get('unidades'):
+                raise serializers.ValidationError({'unidades': 'Informe ao menos uma unidade gestora para a campanha.'})
         return attrs
 
     @staticmethod
@@ -191,20 +207,41 @@ class CampanhaVendaSerializer(serializers.ModelSerializer):
             ))
         CampanhaVendaItem.objects.bulk_create(novos)
 
+    @staticmethod
+    def _salvar_unidades(campanha, unidades):
+        vistos, novas = set(), []
+        for u in unidades:
+            cod = int(u['unid_gestora'])
+            if cod in vistos:
+                continue
+            vistos.add(cod)
+            novas.append(CampanhaVendaUnidade(
+                campanha=campanha,
+                unid_gestora=cod,
+                nome_unidade=(u.get('nome_unidade') or '')[:150],
+            ))
+        CampanhaVendaUnidade.objects.bulk_create(novas)
+
     def create(self, validated_data):
         itens = validated_data.pop('itens', [])
+        unidades = validated_data.pop('unidades', [])
         with transaction.atomic():
             campanha = CampanhaVenda.objects.create(**validated_data)
             self._salvar_itens(campanha, itens)
+            self._salvar_unidades(campanha, unidades)
         return campanha
 
     def update(self, instance, validated_data):
         itens = validated_data.pop('itens', None)
+        unidades = validated_data.pop('unidades', None)
         with transaction.atomic():
             instance = super().update(instance, validated_data)
             if itens is not None:
                 instance.itens.all().delete()
                 self._salvar_itens(instance, itens)
+            if unidades is not None:
+                instance.unidades.all().delete()
+                self._salvar_unidades(instance, unidades)
         return instance
 
 class UserRegisterSerializer(serializers.ModelSerializer):

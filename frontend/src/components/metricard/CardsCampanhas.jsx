@@ -9,6 +9,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { getPainelCampanhas } from '../../services/campanhasApi';
 import { fmtNum, fmtNum1, fmtMoeda, fmtMoedaCurta, fmtPct, fmtDataBR as fmtData } from '../../utils/formatters';
+import { gerarPdfCampanha } from '../../utils/pdfCampanha';
 import './CardsCampanhas.css';
 
 const REFRESH_MS = 5 * 60 * 1000;
@@ -151,6 +152,24 @@ const ModalCampanha = ({ c, escopo, onFechar }) => {
   const idTitulo = `camp-modal-titulo-${c.id}`;
   const nomes = (c.itens || []).map((i) => i.nome_referencia || String(i.cod_referencia));
   const podeVerVendedores = escopo !== 'VENDEDOR' && (c.vendedores || []).length > 0 && !c.erro;
+  const podeGerarPdf = !c.erro && !c.sem_objetivos && (c.vendedores || []).length > 0;
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+
+  const baixarPdf = async () => {
+    setGerandoPdf(true);
+    try {
+      await gerarPdfCampanha(
+        c,
+        { medidas_ativas: c.medidas_ativas, detalhado_por_vendedor: c.vendedores, totais_equipe: c.totais },
+        { escopo: (ROTULO_ESCOPO[escopo] || '').replace(/^\S+\s/, '') },
+      );
+    } catch {
+      // eslint-disable-next-line no-alert
+      window.alert('Não foi possível gerar o PDF.');
+    } finally {
+      setGerandoPdf(false);
+    }
+  };
 
   // Ao abrir: trava a rolagem da página e leva o foco para dentro; ao fechar: devolve ambos.
   useEffect(() => {
@@ -219,6 +238,12 @@ const ModalCampanha = ({ c, escopo, onFechar }) => {
             </div>
           </div>
           <div className="camp-acoes">
+            {podeGerarPdf && (
+              <button type="button" className="camp-pdf" onClick={baixarPdf} disabled={gerandoPdf}
+                title="Baixar PDF da campanha">
+                {gerandoPdf ? 'Gerando...' : '📄 PDF'}
+              </button>
+            )}
             <span className={`camp-prazo ${c.dias_restantes <= RETA_FINAL_DIAS ? 'camp-prazo-urgente' : ''}`}>
               ⏳ {textoPrazo(c.dias_restantes)}
             </span>
