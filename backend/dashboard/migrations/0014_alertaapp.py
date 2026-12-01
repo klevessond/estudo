@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
     dependencies = [
         (
             "dashboard",
-            "0012_rename_objetivo_campanhavendaobjetivo_objetivo_financeiro_and_more",
+            "0013_campanhavendaunidade",
         ),
     ]
 
