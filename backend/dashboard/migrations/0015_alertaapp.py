@@ -9,7 +9,7 @@ class Migration(migrations.Migration):
     dependencies = [
         (
             "dashboard",
-            "0013_campanhavendaunidade",
+            "0014_campanhavendedorextra",
         ),
     ]
 
