@@ -1,4 +1,5 @@
 import React from 'react';
+import { Image } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAlertas } from '../../contexts/alertas';
@@ -17,6 +18,13 @@ export default function AbasLayout() {
         headerTransparent: false,
         headerTitleStyle: { fontWeight: '700', color: cores.tinta },
         sceneStyle: { backgroundColor: cores.fundo },
+        headerRight: () => (
+          <Image
+            source={require('../../../assets/images/losango.png')}
+            style={{ width: 26, height: 29, marginRight: 16 }}
+            accessibilityLabel="Comercial do Trigo"
+          />
+        ),
       }}
     >
       <Tabs.Screen

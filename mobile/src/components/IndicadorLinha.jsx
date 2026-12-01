@@ -9,7 +9,7 @@ import { statusDe } from '../lib/indicadores';
 const TETO = 120;
 const posicao = (pct) => `${(Math.min(Math.max(pct, 0), TETO) / TETO) * 100}%`;
 
-const COR_STATUS = { ok: cores.ok, atencao: cores.atencao, ruim: cores.ruim, neutro: cores.marca };
+const COR_STATUS = { ok: cores.ok, atencao: cores.atencao, ruim: cores.ruim, neutro: cores.dado };
 
 export function IndicadorLinha({ item, esperado, ultimo, aoTocar, dicaToque }) {
   const status = statusDe(item.percentual, esperado);
@@ -58,7 +58,7 @@ export function IndicadorLinha({ item, esperado, ultimo, aoTocar, dicaToque }) {
       {aoTocar && dicaToque ? (
         <View style={s.dica}>
           <Text style={s.dicaTexto}>{dicaToque}</Text>
-          <Ionicons name="chevron-forward" size={14} color={cores.marca} />
+          <Ionicons name="chevron-forward" size={14} color={cores.tinta} />
         </View>
       ) : null}
     </Caixa>
@@ -81,13 +81,17 @@ const s = StyleSheet.create({
   },
   preenchido: { height: 10, borderRadius: 5 },
   marcaMeta: { position: 'absolute', top: -4, width: 2, height: 18, marginLeft: -1, backgroundColor: cores.tinta },
+  // Anel branco de 2px: separa a marquinha da barra qualquer que seja a cor de
+  // status por baixo (sem ele, dourado sobre verde some para quem tem daltonismo).
   marcaEsperado: {
     position: 'absolute',
-    top: -3,
-    width: 4,
-    height: 16,
-    marginLeft: -2,
-    borderRadius: 2,
+    top: -5,
+    width: 8,
+    height: 20,
+    marginLeft: -4,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: cores.superficie,
     backgroundColor: cores.trigo,
   },
   rodape: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
@@ -95,5 +99,6 @@ const s = StyleSheet.create({
   meta: { fontWeight: '400', color: cores.suave },
   falta: { fontSize: 13, color: cores.suave },
   dica: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 10 },
-  dicaTexto: { fontSize: 13, fontWeight: '600', color: cores.marca },
+  // Grafite, não vermelho: ao lado de um status ruim, link vermelho pareceria alerta.
+  dicaTexto: { fontSize: 13, fontWeight: '700', color: cores.tinta },
 });

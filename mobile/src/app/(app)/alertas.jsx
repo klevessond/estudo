@@ -111,7 +111,7 @@ function LinhaAlerta({ alerta, aoTocar }) {
 
   return (
     <Pressable onPress={aoTocar} style={({ pressed }) => [s.item, pressed && { opacity: 0.8 }]}>
-      <View style={[s.ponto, { backgroundColor: alerta.lido ? 'transparent' : cores.trigo }]} />
+      <View style={[s.ponto, { backgroundColor: alerta.lido ? 'transparent' : cores.marca }]} />
       <View style={{ flex: 1 }}>
         <View style={s.itemTopo}>
           <Text style={[s.titulo, alerta.lido && { fontWeight: '500' }]} numberOfLines={1}>

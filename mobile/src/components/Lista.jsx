@@ -75,7 +75,7 @@ export function Busca({ valor, aoMudar, placeholder }) {
 }
 
 /** Barra de proporção 0–100% (uma cor só, trilho neutro). */
-export function Barra({ percentual, cor = cores.marca }) {
+export function Barra({ percentual, cor = cores.dado }) {
   const largura = `${Math.min(Math.max(percentual || 0, 0), 100)}%`;
   return (
     <View style={s.barra}>

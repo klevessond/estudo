@@ -104,20 +104,20 @@ export function BlocoAlocacao({ alocacao }) {
         {objetivo > 0 && <Text style={s.dica}>Cobertura prevista da meta de {moeda(objetivo)}</Text>}
 
         <View style={s.barraEmpilhada} accessibilityLabel="Faturado e pré-venda em relação à meta">
-          <View style={[s.segmento, s.inicio, { width: largFat, backgroundColor: cores.marca }]} />
-          <View style={[s.segmento, { width: largPre, backgroundColor: cores.trigo }]} />
+          <View style={[s.segmento, s.inicio, { width: largFat, backgroundColor: cores.tinta }]} />
+          <View style={[s.segmento, { width: largPre, backgroundColor: cores.dado }]} />
           {posMeta && <View style={[s.marcaMeta, { left: posMeta }]} />}
         </View>
 
         <View style={s.legenda}>
           <View style={s.legendaItem}>
-            <View style={[s.bolinha, { backgroundColor: cores.marca }]} />
+            <View style={[s.bolinha, { backgroundColor: cores.tinta }]} />
             <Text style={s.legendaTexto}>
               Faturado <Text style={[s.legendaValor, numeros]}>{moeda(faturado)}</Text>
             </Text>
           </View>
           <View style={s.legendaItem}>
-            <View style={[s.bolinha, { backgroundColor: cores.trigo }]} />
+            <View style={[s.bolinha, { backgroundColor: cores.dado }]} />
             <Text style={s.legendaTexto}>
               Pré-venda <Text style={[s.legendaValor, numeros]}>{moeda(preVenda)}</Text>
             </Text>

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../contexts/auth';
 import { mensagemDeErro, API_URL } from '../api';
@@ -34,7 +34,12 @@ export default function Login() {
   return (
     <SafeAreaView style={s.tela}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.miolo}>
-        <Text style={s.marca}>Comercial do Trigo</Text>
+        <Image
+          source={require('../../assets/images/logo.png')}
+          style={s.logo}
+          resizeMode="contain"
+          accessibilityLabel="Comercial do Trigo"
+        />
         <Text style={s.sub}>Acompanhe suas metas e rupturas</Text>
 
         <View style={s.form}>
@@ -78,16 +83,17 @@ export default function Login() {
 }
 
 const s = StyleSheet.create({
-  tela: { flex: 1, backgroundColor: cores.fundo },
+  tela: { flex: 1, backgroundColor: cores.superficie },
   miolo: { flex: 1, justifyContent: 'center', paddingHorizontal: 28 },
-  marca: { fontSize: 30, fontWeight: '800', color: cores.marca, letterSpacing: -0.5 },
-  sub: { fontSize: 16, color: cores.suave, marginTop: 4 },
+  // logo.png tem 692×317: medidas fixas na mesma proporção.
+  logo: { width: 280, height: 128, alignSelf: 'center' },
+  sub: { fontSize: 16, color: cores.suave, marginTop: 12, textAlign: 'center' },
   form: { marginTop: 36 },
   label: { fontSize: 14, fontWeight: '600', color: cores.tinta, marginBottom: 6, marginTop: 14 },
   input: {
-    backgroundColor: cores.superficie,
+    backgroundColor: cores.fundo,
     borderWidth: 1,
-    borderColor: cores.linha,
+    borderColor: cores.borda,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 13,

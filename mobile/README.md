@@ -42,6 +42,25 @@ porta 8002), não o app.
 Para instalar pacotes, use sempre `npx expo install <pacote>`: ele escolhe a versão
 compatível com o SDK. Não rode `npm audit fix --force`, que troca versões e quebra o SDK.
 
+## Identidade visual
+
+Cores e logo da Comercial do Trigo, definidas em `src/theme.js`:
+
+| Papel | Cor | Onde |
+|---|---|---|
+| `marca` | `#C61E24` (vermelho da logo) | botões, aba ativa, ícones, carregamento |
+| `trigo` / `dado` | `#936C2A` (dourado do "CT") | barras neutras, pré-venda, marca de ritmo |
+| `ok` / `atencao` / `ruim` | `#00856A` / `#D9730D` / `#B3261E` | só status de meta, sempre com o número ao lado |
+
+O vermelho da marca não é usado em dados, para não ser confundido com "abaixo da meta". As três
+cores de status foram validadas para daltonismo (diferença OKLab ≥ 9,6 entre elas sobre branco).
+
+Imagens em `assets/images/`: `logo.png` (login), `losango.png` (cabeçalho), `icon.png`,
+`android-icon-*.png`, `splash-icon.png` e `favicon.png`, todas tiradas da logo de 727×370 px.
+Para publicar na loja, gere de novo a partir de um arquivo maior ou vetorial (SVG, PDF ou AI):
+o ícone de 1024 px foi ampliado e pode ficar levemente desfocado. No Expo Go o ícone e a tela
+de abertura não aparecem; eles valem no APK e nas lojas.
+
 ## Estrutura
 
 ```

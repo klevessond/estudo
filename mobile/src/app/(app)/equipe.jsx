@@ -12,7 +12,7 @@ import { Segmentado } from '../../components/Segmentado';
 import { Barra, Busca, EstadoTela, contem } from '../../components/Lista';
 import { cores, numeros } from '../../theme';
 
-const COR = { ok: cores.ok, atencao: cores.atencao, ruim: cores.ruim, neutro: cores.marca };
+const COR = { ok: cores.ok, atencao: cores.atencao, ruim: cores.ruim, neutro: cores.dado };
 
 export default function Equipe() {
   const { codFuncionario } = useAuth();
