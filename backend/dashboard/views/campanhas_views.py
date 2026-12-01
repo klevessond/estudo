@@ -27,6 +27,7 @@ from dashboard.services.indicadores.campanhas_service import (
     buscar_unidades_gestoras,
 )
 from dashboard.services.indicadores.rotas_simples import buscar_rotas_usuario
+from dashboard.services.indicadores.campanhas_escopo import escopo_campanha
 
 logger = logging.getLogger(__name__)
 
@@ -284,11 +285,8 @@ class CampanhasPainelView(APIView):
         if not (ctx.is_admin or ctx.is_supervisor or ctx.is_vendedor or eh_gerente):
             return Response({'hoje': hoje.isoformat(), 'escopo': None, 'campanhas': []})
 
-        vend = rotas_info.get('vendedores')
-        if ctx.is_admin or vend is None:
-            escopo_set = None
-        else:
-            escopo_set = {int(v) for v in vend if v is not None}
+        # area/rota + vínculos extras de campanha (ex.: vendedor 4 no supervisor 228)
+        escopo_set = escopo_campanha(ctx, rotas_info)
 
         if escopo_set is None:
             rotulo = 'EQUIPE'
