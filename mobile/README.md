@@ -42,6 +42,60 @@ porta 8002), não o app.
 Para instalar pacotes, use sempre `npx expo install <pacote>`: ele escolhe a versão
 compatível com o SDK. Não rode `npm audit fix --force`, que troca versões e quebra o SDK.
 
+## Gerar o APK de produção
+
+O APK é gerado nos servidores do Expo (EAS Build), com o perfil `producao` do `eas.json`:
+formato `.apk` para instalar direto no celular, API `https://app.comercialdotrigo.com.br/api`
+e número de versão incrementado a cada build.
+
+Primeira vez (uma pessoa da empresa, numa conta Expo gratuita **da empresa**, não pessoal):
+
+```bash
+npm install -g eas-cli
+eas login
+cd mobile
+eas init          # vincula o projeto à conta; grava o projectId no app.json (commitar)
+```
+
+Cada versão:
+
+```bash
+cd mobile
+eas build -p android --profile producao
+```
+
+Rode a partir de um clone do repositório (o EAS usa o git para saber o que enviar). Ao final,
+a página do build no expo.dev mostra um link e um QR code para baixar o APK.
+
+**A chave de assinatura é criada pelo EAS no primeiro build e fica guardada na conta Expo.**
+Só um APK assinado com a mesma chave e com o mesmo `android.package`
+(`br.com.comercialdotrigo.vendas`) instala por cima do anterior, mantendo o login. Se a chave
+se perder, todos terão de desinstalar e instalar de novo. Faça um backup com
+`eas credentials` → Android → `producao` → baixar keystore, e guarde em local seguro.
+
+Para mudar a versão que aparece para o usuário, altere `version` no `app.json` (ex.: 1.0.1).
+O `versionCode` interno é incrementado pelo EAS sozinho.
+
+### Distribuir para a equipe
+
+1. Envie o link ou o QR code do build (ou o arquivo `.apk`) pelo canal da empresa.
+2. No celular, abra o link e baixe. O Android pede para permitir "instalar apps desconhecidos"
+   para o navegador ou o app de mensagens usado: permita só para ele.
+3. Instale e faça login. Na primeira abertura, aceite as notificações.
+
+Atualizações seguem o mesmo caminho: novo build e novo link; instala por cima.
+
+### Antes do primeiro APK
+
+- Backend com o PR do app publicado: `pip install -r requirements.txt` e `python manage.py migrate`.
+- `notificar_ruptura` rodando no cron, como hoje.
+- Teste com um vendedor, um supervisor e um gerente reais; compare a aba Equipe com o web.
+- Opcional: `SIMPLE_JWT.REFRESH_TOKEN_LIFETIME` maior (ex.: 30 dias) no `settings.py`; com 1 dia,
+  o vendedor faz login todo dia.
+
+O APK pede só internet, vibração e notificações. Leitura de arquivos e "sobrepor a outros
+apps", que vêm no template, estão bloqueadas em `android.blockedPermissions`.
+
 ## Identidade visual
 
 Cores e logo da Comercial do Trigo, definidas em `src/theme.js`:
@@ -117,15 +171,16 @@ Campos de `/api/Indicadores/` lidos pelo app: `minha_visao`, `objetivo`,
 no backend quebra o app. Por vendedor, a lista e o detalhe usam ainda `Campo`, `PesoTotal`,
 `Mix`, `Positivacao_Realizado` e `objetivos_vendedores`.
 
-## Alertas no Expo Go
+## Alertas
 
-O Expo Go não recebe notificação push remota. O app consulta `/api/alertas/` ao abrir, ao
-voltar para ele e a cada minuto enquanto aberto, e mostra uma notificação local quando há
-ruptura nova. Com o app fechado, o aviso continua chegando pelo Telegram.
+No Expo Go e no APK, o app consulta `/api/alertas/` ao abrir, ao voltar para ele e a cada minuto
+enquanto aberto, e mostra uma notificação local quando há ruptura nova. Com o app fechado, o
+aviso continua chegando pelo Telegram.
 
-Push com o app fechado exige um development build (`eas build`). A tabela `AlertaApp`
-continua sendo a fonte: basta salvar o push token de cada usuário e enviar no mesmo ponto
-em que `dashboard/services/alertas_service.py` cria o alerta.
+No APK, push com o app fechado é possível, mas ainda não foi implementado: precisa de um projeto
+Firebase (FCM) ligado ao build, salvar o push token de cada usuário e enviar no mesmo ponto em
+que `dashboard/services/alertas_service.py` cria o alerta. A tabela `AlertaApp` continua sendo a
+fonte. No Expo Go o push remoto não funciona.
 
 ## Limitações conhecidas
 
@@ -136,5 +191,5 @@ em que `dashboard/services/alertas_service.py` cria o alerta.
 
 - Os números financeiros são os de rotas. O ajuste de PDV do web ainda não foi trazido.
 - Fora do mês corrente, "onde você deveria estar" usa dias corridos.
-- Antes de publicar na loja, definir `android.package` / `ios.bundleIdentifier` no
-  `app.json` (não podem mudar depois de publicados) e trocar ícone e splash em `assets/`.
+- Para a App Store ou o iPhone fora do Expo Go seria preciso `ios.bundleIdentifier` e conta Apple
+  (hoje a distribuição é só o APK Android).
