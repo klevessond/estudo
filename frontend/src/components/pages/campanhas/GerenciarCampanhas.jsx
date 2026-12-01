@@ -715,7 +715,7 @@ const GerenciarCampanhas = () => {
   useEffect(() => { carregarCampanhas(); }, [carregarCampanhas]);
 
   useEffect(() => {
-    getTodosVendedores({ params: { ativos: true } })
+    getTodosVendedores({ params: { ativos: true, campanha: 1 } })
       .then(({ data }) => {
         // Todos_Vendedores() no backend retorna { detalhamento: [...] }
         const lista = Array.isArray(data) ? data : (data.detalhamento || data.vendedores || data.funcionarios_sql || []);

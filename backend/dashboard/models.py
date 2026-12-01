@@ -387,6 +387,31 @@ class CampanhaVendaUnidade(models.Model):
         return f"{self.campanha_id} | UG {self.unid_gestora} {self.nome_unidade}"
 
 
+class CampanhaVendedorExtra(models.Model):
+    """
+    Vínculo EXTRA vendedor -> supervisor, válido SOMENTE para campanhas.
+
+    O vínculo oficial continua sendo area/rota (rotas_simples). Esta tabela só
+    acrescenta vendedores ao escopo de campanhas de um supervisor (painel do
+    dashboard e lista de vendedores da tela de campanhas); não altera rotas,
+    objetivos mensais nem nenhum outro indicador.
+    Gerente enxerga todos os vínculos ativos.
+    """
+    cod_vendedor   = models.IntegerField(help_text="CodFuncionario do vendedor")
+    cod_supervisor = models.IntegerField(help_text="CodFuncionario do supervisor que passa a enxergá-lo")
+    ativo          = models.BooleanField(default=True)
+    observacao     = models.CharField(max_length=200, blank=True, default='')
+
+    class Meta:
+        db_table = "campanha_vendedor_extra"
+        unique_together = ('cod_vendedor', 'cod_supervisor')
+        verbose_name = "Vendedor extra em campanhas"
+        verbose_name_plural = "Vendedores extras em campanhas"
+
+    def __str__(self):
+        return f"vendedor {self.cod_vendedor} -> supervisor {self.cod_supervisor}{'' if self.ativo else ' (inativo)'}"
+
+
 class CampanhaVendaObjetivo(models.Model):
     """
     Objetivo de UM vendedor na campanha (somando todos os itens do escopo).

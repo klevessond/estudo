@@ -14,6 +14,7 @@ from dashboard.roles import get_role_context
 from dashboard.serializers import CustomUserSerializer, MeSerializer, UserRegisterSerializer
 from dashboard.services.indicadores.info_service import Todos_Vendedores
 from dashboard.services.indicadores.rotas_simples import buscar_rotas_usuario
+from dashboard.services.indicadores.campanhas_escopo import escopo_campanha
 from dashboard.services.usuarios.funcionario_service import (
     get_funcionario_por_codigo,
     listar_funcionarios,
@@ -194,6 +195,7 @@ class TodosVendedoresView(APIView):
       - outros papéis                 -> lista vazia
  
     Query param: ativos = 'true' | '1'  -> apenas vendedores ativos.
+    Query param: campanha = '1'         -> inclui vínculos extras de campanha (campanha_vendedor_extra).
     """
     permission_classes = [IsAuthenticated]
  
@@ -209,6 +211,9 @@ class TodosVendedoresView(APIView):
         elif ctx.is_supervisor or ctx.is_vendedor or rotas_info.get('e_gerente'):
             vend = rotas_info.get('vendedores')
             permitidos = None if vend is None else {int(v) for v in vend if v is not None}
+            # tela de campanhas (?campanha=1): inclui os vínculos extras de campanha
+            if request.query_params.get('campanha') in ('1', 'true', 'True'):
+                permitidos = escopo_campanha(ctx, rotas_info)
         else:
             return Response({"detalhamento": []})
  
