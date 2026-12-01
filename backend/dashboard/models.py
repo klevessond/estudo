@@ -365,6 +365,28 @@ class CampanhaVendaItem(models.Model):
         return f"{self.campanha_id} | {self.cod_referencia} {self.nome_referencia}"
 
 
+class CampanhaVendaUnidade(models.Model):
+    """
+    Unidade gestora (UG) da campanha: só as vendas dessas UGs entram no realizado.
+    Campanhas antigas, sem nenhuma UG cadastrada, continuam usando todas as UGs
+    do usuário ESIGMA (comportamento anterior).
+    """
+    campanha     = models.ForeignKey(
+        CampanhaVenda, on_delete=models.CASCADE, related_name='unidades'
+    )
+    unid_gestora = models.IntegerField(help_text="UnidadeGestora.UnidGestora do ERP")
+    nome_unidade = models.CharField(max_length=150, blank=True, default='')
+
+    class Meta:
+        db_table = "campanha_venda_unidade"
+        unique_together = ('campanha', 'unid_gestora')
+        verbose_name = "Unidade Gestora da Campanha"
+        verbose_name_plural = "Unidades Gestoras da Campanha"
+
+    def __str__(self):
+        return f"{self.campanha_id} | UG {self.unid_gestora} {self.nome_unidade}"
+
+
 class CampanhaVendaObjetivo(models.Model):
     """
     Objetivo de UM vendedor na campanha (somando todos os itens do escopo).

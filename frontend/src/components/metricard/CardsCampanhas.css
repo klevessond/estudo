@@ -120,6 +120,10 @@
   background: #eef2ff; color: #3949AB; white-space: nowrap;
 }
 .camp-prazo-urgente { background: #fee2e2; color: #b91c1c; }
+.camp-pdf { border: 1px solid #7c3aed; background: #f5f3ff; color: #7c3aed; font-weight: 600; font-size: 12px; padding: 3px 10px; border-radius: 6px; cursor: pointer; }
+.camp-pdf:hover { background: #ede9fe; }
+.camp-pdf:disabled { opacity: .6; cursor: default; }
+.camp-pdf:focus-visible { outline: 2px solid #3949AB; outline-offset: 1px; }
 .camp-fechar { border: 0; background: transparent; cursor: pointer; font-size: 18px; color: #6b7280; padding: 2px 6px; line-height: 1; border-radius: 6px; }
 .camp-fechar:hover { color: #111827; background: #f3f4f6; }
 .camp-fechar:focus-visible { outline: 2px solid #3949AB; outline-offset: 1px; }

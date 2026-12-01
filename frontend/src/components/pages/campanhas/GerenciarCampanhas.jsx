@@ -1,9 +1,10 @@
 // frontend/src/components/pages/campanhas/GerenciarCampanhas.jsx
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useToast } from '../../ui/Toast.jsx';
-import { buscarCatalogo, listarCampanhas, criarCampanha, atualizarCampanha, getProgressoCampanha, salvarObjetivoCampanha, excluirObjetivoCampanha } from '../../../services/campanhasApi';
+import { buscarCatalogo, listarUnidadesGestoras, listarCampanhas, criarCampanha, atualizarCampanha, getProgressoCampanha, salvarObjetivoCampanha, excluirObjetivoCampanha } from '../../../services/campanhasApi';
 import { getTodosVendedores } from '../../../services/cadastrosApi';
 import { fmtNum, fmtMoeda, fmtDataBR } from '../../../utils/formatters';
+import { gerarPdfCampanha } from '../../../utils/pdfCampanha';
 import './GerenciarCampanhas.css';
 
 const TIPOS = [
@@ -148,11 +149,62 @@ const SeletorItens = ({ tipo, codFabricante, itens, onChange }) => {
   );
 };
 
+// ===== Seletor de unidades gestoras (uma ou mais) =====
+// Só as vendas das UGs marcadas entram no realizado da campanha.
+const SeletorUnidades = ({ unidades, onChange }) => {
+  const [disponiveis, setDisponiveis] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    let cancelado = false;
+    listarUnidadesGestoras()
+      .then(({ data }) => {
+        if (!cancelado) setDisponiveis((data.resultados || []).map((r) => ({ unid_gestora: r.UnidGestora, nome_unidade: r.Unidade })));
+      })
+      .catch(() => { if (!cancelado) setErro('Não foi possível carregar as unidades gestoras.'); })
+      .finally(() => { if (!cancelado) setLoading(false); });
+    return () => { cancelado = true; };
+  }, []);
+
+  const marcada = (cod) => unidades.some((u) => Number(u.unid_gestora) === Number(cod));
+  const alternar = (ug) => {
+    if (marcada(ug.unid_gestora)) onChange(unidades.filter((u) => Number(u.unid_gestora) !== Number(ug.unid_gestora)));
+    else onChange([...unidades, ug]);
+  };
+
+  // UG já gravada na campanha que não aparece mais na lista do ERP: mantém visível para poder desmarcar
+  const extras = unidades.filter((u) => !disponiveis.some((d) => Number(d.unid_gestora) === Number(u.unid_gestora)));
+
+  if (loading) return <span style={{ fontSize: '0.8rem', color: '#888' }}>Carregando unidades...</span>;
+  return (
+    <div>
+      {erro && <div style={{ color: '#dc2626', fontSize: '0.8rem', marginBottom: 4 }}>{erro}</div>}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        {[...disponiveis, ...extras].map((ug) => (
+          <label key={ug.unid_gestora} style={{
+            display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 999, cursor: 'pointer',
+            fontSize: '0.82rem', border: `1px solid ${marcada(ug.unid_gestora) ? '#3b82f6' : '#d1d5db'}`,
+            background: marcada(ug.unid_gestora) ? '#eff6ff' : '#fff',
+          }}>
+            <input type="checkbox" checked={marcada(ug.unid_gestora)} onChange={() => alternar(ug)} />
+            {ug.unid_gestora} - {ug.nome_unidade || `UG ${ug.unid_gestora}`}
+          </label>
+        ))}
+        {disponiveis.length === 0 && extras.length === 0 && !erro && (
+          <span style={{ fontSize: '0.8rem', color: '#999' }}>Nenhuma unidade gestora disponível.</span>
+        )}
+      </div>
+    </div>
+  );
+};
+
 // ===== Formulário de nova campanha =====
 const FormNovaCampanha = ({ onCriada, onCancelar }) => {
   const [form, setForm] = useState({ nome: '', tipo: 'MATERIAL', data_inicio: '', data_fim: '', descricao: '' });
   const [fabricante, setFabricante] = useState(null); // { cod, nome }
   const [itens, setItens] = useState([]);
+  const [unidades, setUnidades] = useState([]);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -169,6 +221,7 @@ const FormNovaCampanha = ({ onCriada, onCancelar }) => {
     if (!form.data_inicio || !form.data_fim) return setErro('Informe a data de início e a data de fim.');
     if (form.data_fim < form.data_inicio) return setErro('A data fim não pode ser anterior à data início.');
     if (itens.length === 0) return setErro(`Adicione ao menos um item em "${tipoAtual.itemLabel}".`);
+    if (unidades.length === 0) return setErro('Selecione ao menos uma unidade gestora.');
 
     setSalvando(true);
     setErro('');
@@ -182,6 +235,7 @@ const FormNovaCampanha = ({ onCriada, onCancelar }) => {
         data_fim: form.data_fim,
         descricao: form.descricao,
         itens,
+        unidades,
       });
       onCriada(data);
     } catch (err) {
@@ -235,6 +289,11 @@ const FormNovaCampanha = ({ onCriada, onCancelar }) => {
         <SeletorItens tipo={form.tipo} codFabricante={fabricante?.cod} itens={itens} onChange={setItens} />
       </div>
 
+      <div>
+        <label style={labelStyle}>Unidade(s) gestora(s) — só as vendas dessas UGs contam na campanha</label>
+        <SeletorUnidades unidades={unidades} onChange={setUnidades} />
+      </div>
+
       <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 140 }}>
           <label style={labelStyle}>Início</label>
@@ -284,6 +343,100 @@ const CelulaMedida = ({ medida, dados }) => {
   );
 };
 
+// ===== Edição dos dados da campanha (nome, período, status, descrição e UGs) =====
+// Fabricante e tipo não mudam aqui: o escopo (materiais/grupos) pertence a eles.
+const EditarDadosCampanha = ({ camp, onSalva, onCancelar }) => {
+  const [form, setForm] = useState({
+    nome: camp.nome || '',
+    data_inicio: camp.data_inicio || '',
+    data_fim: camp.data_fim || '',
+    ativa: camp.ativa !== false,
+    descricao: camp.descricao || '',
+  });
+  const [unidades, setUnidades] = useState(camp.unidades || []);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
+
+  const salvar = async () => {
+    setErro('');
+    if (!form.nome.trim()) return setErro('Informe o nome da campanha.');
+    if (!form.data_inicio || !form.data_fim) return setErro('Informe a data de início e a data de fim.');
+    if (form.data_fim < form.data_inicio) return setErro('A data fim não pode ser anterior à data início.');
+    if (unidades.length === 0) return setErro('Selecione ao menos uma unidade gestora.');
+
+    setSalvando(true);
+    try {
+      await atualizarCampanha(camp.id, {
+        nome: form.nome.trim(),
+        data_inicio: form.data_inicio,
+        data_fim: form.data_fim,
+        ativa: form.ativa,
+        descricao: form.descricao,
+        unidades: unidades.map((u) => ({ unid_gestora: u.unid_gestora, nome_unidade: u.nome_unidade })),
+      });
+      await onSalva();
+    } catch (err) {
+      setErro(extrairErro(err, 'Erro ao salvar a campanha.'));
+    } finally {
+      setSalvando(false);
+    }
+    return undefined;
+  };
+
+  return (
+    <div style={{ marginTop: '1rem', padding: '0.75rem', background: '#f9fafb', borderRadius: 8, border: '1px solid #eee', display: 'grid', gap: '0.75rem' }}>
+      <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>Editar dados da campanha</div>
+      {erro && <div style={{ color: '#dc2626', fontSize: '0.85rem' }}>{erro}</div>}
+
+      <div>
+        <label style={labelStyle}>Nome da campanha</label>
+        <input type="text" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} style={inputStyle} />
+      </div>
+
+      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', alignItems: 'end' }}>
+        <div style={{ flex: 1, minWidth: 140 }}>
+          <label style={labelStyle}>Início</label>
+          <input type="date" value={form.data_inicio} onChange={(e) => setForm({ ...form, data_inicio: e.target.value })} style={inputStyle} />
+        </div>
+        <div style={{ flex: 1, minWidth: 140 }}>
+          <label style={labelStyle}>Fim</label>
+          <input type="date" value={form.data_fim} onChange={(e) => setForm({ ...form, data_fim: e.target.value })} style={inputStyle} />
+        </div>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', paddingBottom: 8 }}>
+          <input type="checkbox" checked={form.ativa} onChange={(e) => setForm({ ...form, ativa: e.target.checked })} />
+          Campanha ativa (aparece no painel)
+        </label>
+      </div>
+
+      <div>
+        <label style={labelStyle}>Unidade(s) gestora(s) — só as vendas dessas UGs contam na campanha</label>
+        <SeletorUnidades unidades={unidades} onChange={setUnidades} />
+        {(camp.unidades || []).length === 0 && (
+          <div style={{ fontSize: '0.75rem', color: '#d97706', marginTop: 4 }}>
+            Esta campanha ainda não tem UG: hoje ela soma todas as UGs. Marque as UGs corretas e salve.
+          </div>
+        )}
+      </div>
+
+      <div>
+        <label style={labelStyle}>Descrição (opcional)</label>
+        <textarea value={form.descricao} rows={2} onChange={(e) => setForm({ ...form, descricao: e.target.value })} style={inputStyle} />
+      </div>
+
+      <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+        <button type="button" onClick={onCancelar}
+          style={{ padding: '8px 16px', border: '1px solid #ccc', borderRadius: 6, background: '#fff', cursor: 'pointer' }}>
+          Cancelar
+        </button>
+        <button type="button" onClick={salvar} disabled={salvando}
+          style={{ padding: '8px 16px', border: 'none', borderRadius: 6, background: '#16a34a', color: '#fff', fontWeight: 600, cursor: 'pointer' }}>
+          {salvando ? 'Salvando...' : 'Salvar alterações'}
+        </button>
+      </div>
+    </div>
+  );
+};
+
 // ===== Detalhe: escopo, objetivos por vendedor e acompanhamento do realizado =====
 const DetalheCampanha = ({ campanha, vendedores, onFechar, onAtualizada }) => {
   const toast = useToast();
@@ -296,6 +449,8 @@ const DetalheCampanha = ({ campanha, vendedores, onFechar, onAtualizada }) => {
   const [erro, setErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [erroEscopo, setErroEscopo] = useState('');
+  const [editando, setEditando] = useState(false);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
 
   const tipoAtual = TIPOS.find((t) => t.value === camp.tipo) || TIPOS[0];
 
@@ -394,6 +549,17 @@ const DetalheCampanha = ({ campanha, vendedores, onFechar, onAtualizada }) => {
 
   const totais = progresso?.totais_equipe;
 
+  const baixarPdf = async () => {
+    setGerandoPdf(true);
+    try {
+      await gerarPdfCampanha(camp, progresso);
+    } catch {
+      toast.erro('Não foi possível gerar o PDF.');
+    } finally {
+      setGerandoPdf(false);
+    }
+  };
+
   return (
     <div style={cardStyle}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
@@ -403,8 +569,36 @@ const DetalheCampanha = ({ campanha, vendedores, onFechar, onAtualizada }) => {
             {camp.nome_fabricante} · {camp.tipo_display} · {fmtDataBR(camp.data_inicio)} a {fmtDataBR(camp.data_fim)}
           </span>
         </div>
-        <button onClick={onFechar} style={{ background: 'none', border: 'none', fontSize: '1.3rem', cursor: 'pointer' }}>✕</button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {!editando && (
+            <button onClick={() => setEditando(true)}
+              style={{ padding: '4px 10px', border: '1px solid #3b82f6', borderRadius: 6, background: '#eff6ff', color: '#3b82f6', fontWeight: 600, cursor: 'pointer', fontSize: '0.8rem' }}>
+              ✏️ Editar campanha
+            </button>
+          )}
+          <button onClick={onFechar} style={{ background: 'none', border: 'none', fontSize: '1.3rem', cursor: 'pointer' }}>✕</button>
+        </div>
       </div>
+
+      <div style={{ fontSize: '0.8rem', color: '#555', marginTop: 4 }}>
+        {camp.ativa === false && <span style={{ color: '#dc2626', fontWeight: 600 }}>Inativa · </span>}
+        UG: {(camp.unidades || []).length
+          ? camp.unidades.map((u) => `${u.unid_gestora} - ${u.nome_unidade || ''}`.trim()).join(', ')
+          : <span style={{ color: '#d97706' }}>não definida (soma todas as UGs)</span>}
+        {camp.descricao ? ` · ${camp.descricao}` : ''}
+      </div>
+
+      {editando && (
+        <EditarDadosCampanha
+          camp={camp}
+          onCancelar={() => setEditando(false)}
+          onSalva={async () => {
+            setEditando(false);
+            await buscarProgresso();
+            if (onAtualizada) onAtualizada();
+          }}
+        />
+      )}
 
       {/* Escopo da campanha (editável) */}
       <div style={{ marginTop: '1rem' }}>
@@ -442,10 +636,16 @@ const DetalheCampanha = ({ campanha, vendedores, onFechar, onAtualizada }) => {
       {/* Acompanhamento */}
       <div style={{ marginTop: '1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <h4 style={{ margin: 0 }}>Objetivo x Realizado</h4>
+        <div style={{ display: 'flex', gap: 8 }}>
+        <button onClick={baixarPdf} disabled={gerandoPdf || loading || !progresso}
+          style={{ padding: '4px 10px', border: '1px solid #7c3aed', borderRadius: 6, background: '#f5f3ff', color: '#7c3aed', fontWeight: 600, cursor: 'pointer', fontSize: '0.75rem' }}>
+          {gerandoPdf ? 'Gerando...' : '📄 Gerar PDF'}
+        </button>
         <button onClick={buscarProgresso}
           style={{ padding: '4px 10px', border: '1px solid #16a34a', borderRadius: 6, background: '#f0fdf4', color: '#16a34a', fontWeight: 600, cursor: 'pointer', fontSize: '0.75rem' }}>
           {loading ? '⏳ Atualizando...' : '🔄 Atualizar Realizado'}
         </button>
+        </div>
       </div>
 
       {erroCarga && <div style={{ color: '#dc2626', fontSize: '0.85rem', marginTop: 8 }}>{erroCarga}</div>}
@@ -568,6 +768,7 @@ const GerenciarCampanhas = () => {
         <div style={{ display: 'grid', gap: '0.75rem' }}>
           {campanhas.map((c) => {
             const encerrada = new Date(`${c.data_fim}T00:00:00`) < hoje;
+            const inativa = c.ativa === false;
             const nItens = c.itens?.length || 0;
             const nVend = c.objetivos?.length || 0;
             return (
@@ -582,12 +783,17 @@ const GerenciarCampanhas = () => {
                     {c.nome_fabricante} · {c.tipo_display} · {fmtDataBR(c.data_inicio)} a {fmtDataBR(c.data_fim)}
                     {' · '}{nItens} {c.tipo === 'GRUPO' ? 'grupo(s)' : 'material(is)'} · {nVend} vendedor(es)
                   </div>
+                  <div style={{ fontSize: '0.75rem', color: '#888' }}>
+                    UG: {(c.unidades || []).length
+                      ? c.unidades.map((u) => u.nome_unidade || u.unid_gestora).join(', ')
+                      : 'todas (não definida)'}
+                  </div>
                 </div>
                 <span style={{
                   fontSize: '0.75rem', fontWeight: 600, padding: '4px 10px', borderRadius: 999,
-                  background: encerrada ? '#fee2e2' : '#dcfce7', color: encerrada ? '#dc2626' : '#16a34a',
+                  background: encerrada || inativa ? '#fee2e2' : '#dcfce7', color: encerrada || inativa ? '#dc2626' : '#16a34a',
                 }}>
-                  {encerrada ? 'Encerrada' : 'Ativa'}
+                  {inativa ? 'Inativa' : encerrada ? 'Encerrada' : 'Ativa'}
                 </span>
               </div>
             );

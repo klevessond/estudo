@@ -16,7 +16,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 
 from dashboard.models import CampanhaVenda, CampanhaVendaObjetivo
-from dashboard.permissions import EscritaAdminGerenteSupervisor
+from dashboard.permissions import EscritaAdminGerenteSupervisor, eh_gerente, eh_supervisor
 from dashboard.roles import get_role_context
 from dashboard.serializers import CampanhaVendaSerializer, CampanhaVendaObjetivoSerializer
 from dashboard.services.indicadores.campanhas_service import (
@@ -24,6 +24,7 @@ from dashboard.services.indicadores.campanhas_service import (
     buscar_fabricantes,
     buscar_materiais,
     buscar_grupos,
+    buscar_unidades_gestoras,
 )
 from dashboard.services.indicadores.rotas_simples import buscar_rotas_usuario
 
@@ -85,12 +86,13 @@ def _consolidar(objetivos, realizado_map):
 def _realizado_cacheado(campanha):
     """
     Realizado de TODOS os vendedores no escopo da campanha, com cache curto.
-    A chave muda se escopo, fabricante ou período mudarem. Como o cache guarda
+    A chave muda se escopo, fabricante, UGs ou período mudarem. Como o cache guarda
     todos os vendedores (não só os da campanha), serve para qualquer usuário:
     o filtro por papel é aplicado depois, em Python.
     """
     itens = sorted(i.cod_referencia for i in campanha.itens.all())
-    bruto = f"{campanha.tipo}|{campanha.cod_fabricante}|{campanha.data_inicio}|{campanha.data_fim}|{itens}"
+    ugs = sorted(u.unid_gestora for u in campanha.unidades.all())
+    bruto = f"{campanha.tipo}|{campanha.cod_fabricante}|{campanha.data_inicio}|{campanha.data_fim}|{itens}|ug={ugs}"
     chave = "campanha_realizado:" + hashlib.md5(bruto.encode()).hexdigest()
 
     try:
@@ -106,6 +108,7 @@ def _realizado_cacheado(campanha):
         referencias=itens,
         data_inicio=campanha.data_inicio,
         data_fim=campanha.data_fim,
+        unidades_gestoras=ugs,
     )
     mapa = _mapa_realizado(rows)
     try:
@@ -115,23 +118,40 @@ def _realizado_cacheado(campanha):
     return mapa
 
 
+# ─── Quem enxerga quais campanhas (telas de gestão) ──────────────────
+
+def campanhas_visiveis(user, qs=None):
+    """
+    Campanhas que o usuário pode ver/editar na gestão:
+      - admin e gerente -> todas
+      - supervisor      -> só as que ele mesmo criou (criado_por)
+      - demais papéis   -> nenhuma (o dashboard usa /campanhas/painel/)
+    """
+    qs = CampanhaVenda.objects.all() if qs is None else qs
+    if user.is_superuser or eh_gerente(user):
+        return qs
+    if eh_supervisor(user):
+        return qs.filter(criado_por=user)
+    return qs.none()
+
+
 # ─── CRUD ────────────────────────────────────────────────────────────
 
 class CampanhaVendaViewSet(viewsets.ModelViewSet):
     """
     CRUD de campanhas (o escopo "itens" é enviado/atualizado junto).
-      POST  /api/campanhas/       cria (nome, tipo, cod_fabricante, datas, itens[])
-      PATCH /api/campanhas/<id>/  atualiza (se enviar "itens", substitui o escopo)
+      POST  /api/campanhas/       cria (nome, tipo, cod_fabricante, datas, itens[], unidades[])
+      PATCH /api/campanhas/<id>/  atualiza (se enviar "itens" ou "unidades", substitui o escopo / as UGs)
     """
     permission_classes = [EscritaAdminGerenteSupervisor]
-    queryset = CampanhaVenda.objects.all().prefetch_related('itens', 'objetivos')
+    queryset = CampanhaVenda.objects.all().prefetch_related('itens', 'unidades', 'objetivos')
     serializer_class = CampanhaVendaSerializer
 
     def perform_create(self, serializer):
         serializer.save(criado_por=self.request.user)
 
     def get_queryset(self):
-        qs = super().get_queryset()
+        qs = campanhas_visiveis(self.request.user, super().get_queryset())
         ativa = self.request.query_params.get('ativa')
         if ativa is not None:
             qs = qs.filter(ativa=(ativa.lower() == 'true'))
@@ -151,6 +171,7 @@ class CampanhaVendaObjetivoViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        qs = qs.filter(campanha__in=campanhas_visiveis(self.request.user))
         campanha_id = self.request.query_params.get('campanha')
         if campanha_id:
             qs = qs.filter(campanha_id=campanha_id)
@@ -160,6 +181,8 @@ class CampanhaVendaObjetivoViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         d = serializer.validated_data
+        if not campanhas_visiveis(request.user).filter(pk=d['campanha'].pk).exists():
+            return Response({"detail": "Você não tem acesso a esta campanha."}, status=403)
         obj, created = CampanhaVendaObjetivo.objects.update_or_create(
             campanha=d['campanha'],
             cod_vendedor=d['cod_vendedor'],
@@ -194,7 +217,8 @@ class CampanhaVendaProgressoView(APIView):
 
     def get(self, request, campanha_id):
         try:
-            campanha = CampanhaVenda.objects.prefetch_related('itens', 'objetivos').get(pk=campanha_id)
+            campanha = (campanhas_visiveis(request.user)
+                        .prefetch_related('itens', 'unidades', 'objetivos').get(pk=campanha_id))
         except CampanhaVenda.DoesNotExist:
             return Response({"error": "Campanha não encontrada"}, status=404)
 
@@ -211,6 +235,7 @@ class CampanhaVendaProgressoView(APIView):
                     data_inicio=campanha.data_inicio,
                     data_fim=campanha.data_fim,
                     cod_vendedores=[o.cod_vendedor for o in objetivos],
+                    unidades_gestoras=[u.unid_gestora for u in campanha.unidades.all()],
                 ))
 
             detalhado, totais_equipe, medidas_ativas = _consolidar(objetivos, realizado_map)
@@ -275,7 +300,7 @@ class CampanhasPainelView(APIView):
         campanhas = (
             CampanhaVenda.objects
             .filter(ativa=True, data_inicio__lte=hoje, data_fim__gte=hoje)
-            .prefetch_related('itens', 'objetivos')
+            .prefetch_related('itens', 'unidades', 'objetivos')
             .order_by('data_fim', 'nome')
         )
 
@@ -299,6 +324,8 @@ class CampanhasPainelView(APIView):
                 'dias_restantes': max((c.data_fim - hoje).days, 0),
                 'itens': [{'cod_referencia': i.cod_referencia, 'nome_referencia': i.nome_referencia}
                           for i in c.itens.all()],
+                'unidades': [{'unid_gestora': u.unid_gestora, 'nome_unidade': u.nome_unidade}
+                             for u in c.unidades.all()],
                 'medidas_ativas': [],
                 'totais': None,
                 'vendedores': [],
@@ -374,3 +401,10 @@ class GrupoSearchView(APIView):
             return Response({"error": "Parâmetro obrigatório: cod_fabricante"}, status=400)
         termo = request.query_params.get('q', '').strip()
         return Response({"resultados": buscar_grupos(cod_fab, termo)})
+
+class UnidadeGestoraSearchView(APIView):
+    """GET /api/campanhas/buscar-unidade/  -> UGs disponíveis para a campanha (as do ESIGMA)"""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response({"resultados": buscar_unidades_gestoras()})

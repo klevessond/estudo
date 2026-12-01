@@ -8,7 +8,7 @@ import Card from './indicativos/Card';
 import Gauge from './indicativos/Gauge';
 import CardDiarioNecessario from './indicativos/CardDiarioNecessario';
 import ProjectionModal from './indicativos/ProjectionModal';
-import jsPDF from 'jspdf';
+import { criarPdfComLogo } from '../../utils/pdfBase';
 import autoTable from 'jspdf-autotable';
 
 
@@ -1535,8 +1535,8 @@ const { itensRupturaFiltrados, totaisRupturaFiltrados } = useMemo(() => {
   };
 }, [itensRupturaArea, filtroFabricanteRuptura, criterioValorRuptura]);
 
-const exportarMixAreaPDF = () => {
-  const doc = new jsPDF();
+const exportarMixAreaPDF = async () => {
+  const doc = await criarPdfComLogo();
   autoTable(doc, {
     head: [mostrarNaoVendidosArea ? ['#', 'Produto'] : ['#', 'Produto', 'Qtd', 'Valor (R$)', '%']],
     body: itensMixArea.map((item, i) => {
@@ -1557,8 +1557,8 @@ const exportarMixAreaPDF = () => {
   doc.save(`mix_area_${periodoSelecionado?.de}.pdf`);
 };
 
-const exportarPosAreaPDF = () => {
-  const doc = new jsPDF();
+const exportarPosAreaPDF = async () => {
+  const doc = await criarPdfComLogo();
   autoTable(doc, {
     head: [['#', 'Cliente', 'Rota']],
     body: clientesPosArea.map((c, i) => [i + 1, c.Cliente, c.Rota]),
@@ -1569,8 +1569,8 @@ const exportarPosAreaPDF = () => {
   doc.save(`positivacao_area_${periodoSelecionado?.de}.pdf`);
 };
 
-const exportarRupturaPDF = () => {
-  const doc = new jsPDF();
+const exportarRupturaPDF = async () => {
+  const doc = await criarPdfComLogo();
   doc.setFontSize(13);
   doc.text('Itens em Ruptura (não atendidos)', 14, 15);
   doc.setFontSize(9);

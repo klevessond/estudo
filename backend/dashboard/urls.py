@@ -54,6 +54,7 @@ from .views.campanhas_views import (
     MaterialSearchView,
     FabricanteSearchView,
     GrupoSearchView,
+    UnidadeGestoraSearchView,
 )
 
 router = DefaultRouter()
@@ -69,6 +70,7 @@ urlpatterns += [
     path('campanhas/buscar-material/', MaterialSearchView.as_view(), name='campanha-buscar-material'),
     path('campanhas/buscar-fabricante/', FabricanteSearchView.as_view(), name='campanha-buscar-fabricante'),
     path('campanhas/buscar-grupo/', GrupoSearchView.as_view(), name='campanha-buscar-grupo'),
+    path('campanhas/buscar-unidade/', UnidadeGestoraSearchView.as_view(), name='campanha-buscar-unidade'),
 ]
 
 urlpatterns += router.urls
