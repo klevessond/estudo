@@ -8,6 +8,7 @@ import { Bloco, LinhaLink, TituloSecao } from '../../components/Lista';
 import { IndicadorLinha } from '../../components/IndicadorLinha';
 import { Segmentado } from '../../components/Segmentado';
 import { Botao } from '../../components/Botao';
+import { FiltroSupervisor } from '../../components/FiltroSupervisor';
 import { criarPeriodo, OPCOES_PERIODO } from '../../lib/periodos';
 import {
   extrairAlocacao,
@@ -37,11 +38,21 @@ export default function Indicadores() {
     buscar,
     esperado,
     codsDaVisao,
+    temPdv,
+    usarPdv,
+    setUsarPdv,
+    pdv,
+    pdvCarregando,
+    erroPdv,
+    areas,
+    supervisoresSel,
+    setSupervisoresSel,
+    filtrando,
   } = usePainel();
 
   const painel = useMemo(() => {
     if (!dados) return null;
-    const opc = { visao, codFuncionario };
+    const opc = { visao, codFuncionario, pdv };
     return {
       resumo: extrairResumo(dados, opc),
       projecao: periodo.chave === 'mes_atual' ? extrairProjecao(dados, opc) : null,
@@ -50,7 +61,7 @@ export default function Indicadores() {
       evolucao: extrairEvolucao(dados, opc),
       ruptura: extrairRuptura(dados, opc),
     };
-  }, [dados, visao, codFuncionario, periodo, esperado]);
+  }, [dados, visao, codFuncionario, periodo, esperado, pdv]);
   const resumo = painel?.resumo;
   const temVisaoIndividual = !!dados?.minha_visao;
   const individual = visao === 'individual';
@@ -59,7 +70,7 @@ export default function Indicadores() {
   const abrir = (tipo) => {
     const escopo = resumo?.escopo;
     // Pré-venda sem lista: o backend aplica o escopo do usuário (inclui o gerente, que vê todos).
-    const vendedores = tipo === 'pre-venda' && !individual ? [] : codsDaVisao;
+    const vendedores = tipo === 'pre-venda' && !individual && !filtrando ? [] : codsDaVisao;
     abrirDetalhe(tipo, { vendedores, escopo });
   };
 
@@ -93,6 +104,27 @@ export default function Indicadores() {
         )}
       </View>
 
+      {ehGerente && !individual && areas.length > 0 && (
+        <View style={{ marginTop: -6, marginBottom: 14 }}>
+          <FiltroSupervisor areas={areas} selecionadas={supervisoresSel} aoMudar={setSupervisoresSel} />
+        </View>
+      )}
+
+      {temPdv && (
+        <View style={{ marginTop: -6, marginBottom: 16 }}>
+          <Segmentado
+            opcoes={[
+              { valor: 'com', rotulo: 'Rotas + PDV' },
+              { valor: 'sem', rotulo: 'Só rotas' },
+            ]}
+            valor={usarPdv ? 'com' : 'sem'}
+            aoMudar={(v) => setUsarPdv(v === 'com')}
+          />
+          {pdvCarregando && <Text style={s.legenda}>Somando as vendas de PDV…</Text>}
+          {erroPdv && usarPdv && <Text style={[s.legenda, { color: cores.ruim }]}>PDV indisponível agora: {erroPdv}</Text>}
+        </View>
+      )}
+
       {carregando && !dados ? (
         <View style={s.estado}>
           <ActivityIndicator size="large" color={cores.marca} />
@@ -109,7 +141,7 @@ export default function Indicadores() {
       ) : resumo ? (
         <>
           {carregando && <ActivityIndicator color={cores.marca} style={{ marginBottom: 8 }} />}
-          <Text style={s.escopo}>{resumo.escopo}</Text>
+          <Text style={s.escopo}>{filtrando ? 'Supervisão filtrada' : resumo.escopo}{resumo.comPdv ? ' · rotas + PDV' : ''}</Text>
           <View style={s.painel}>
             {resumo.itens.map((item, i) => (
               <IndicadorLinha

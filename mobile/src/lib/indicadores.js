@@ -26,31 +26,44 @@ export function linhaDoVendedor(data, codFuncionario) {
 /**
  * visao: 'individual' usa data.minha_visao; 'equipe' usa os totais do escopo
  * (área do supervisor ou empresa, conforme o backend decidiu).
- * Observação: números de ROTAS. O ajuste de PDV do web ainda não foi trazido.
+ * Com `pdv` (lib/pdv.js) soma as vendas de PDV/cupom, como o web.
  */
-export function extrairResumo(data, { visao }) {
+export function extrairResumo(data, { visao, codFuncionario, pdv }) {
   const m = data?.minha_visao;
+  const com = !!pdv;
 
   if (visao === 'individual' && m) {
+    const linha = linhaDoVendedor(data, codFuncionario ?? m.cod_funcionario);
+    const meu = pdv?.minha;
+    const mixPdv = num(linha?.mix_pdv?.mix);
+    const mix = com && mixPdv > 0 ? mixPdv : m.mix_realizado;
+    // Com PDV os percentuais são recalculados (o backend manda só os de rotas).
+    const pb = (v) => (com ? undefined : v);
     return {
       escopo: 'Seus números',
+      comPdv: com,
       itens: [
-        indicador('financeiro', 'Faturamento', 'moeda', m.realizado_financeiro, m.objetivo_financeiro, m.percentual_cobertura),
-        indicador('peso', 'Peso', 'kg', m.realizado_peso, m.objetivo_peso, m.percentual_peso),
-        indicador('mix', 'Mix de itens', 'qtd', m.mix_realizado, m.objetivo_mix, m.percentual_mix),
-        indicador('positivacao', 'Positivação', 'qtd', m.realizado_positivacao, m.objetivo_positivacao, m.percentual_positivacao),
+        indicador('financeiro', 'Faturamento', 'moeda', num(m.realizado_financeiro) + num(meu?.valor), m.objetivo_financeiro, pb(m.percentual_cobertura)),
+        indicador('peso', 'Peso', 'kg', num(m.realizado_peso) + num(meu?.peso), m.objetivo_peso, pb(m.percentual_peso)),
+        indicador('mix', 'Mix de itens', 'qtd', mix, m.objetivo_mix, pb(m.percentual_mix)),
+        indicador('positivacao', 'Positivação', 'qtd', num(m.realizado_positivacao) + (com ? num(linha?.pos_cupons_pdv) : 0), m.objetivo_positivacao, pb(m.percentual_positivacao)),
       ],
     };
   }
 
   const obj = data?.objetivo || {};
+  const tot = pdv?.total;
+  const mixPdvGrupo = num(data?.realizado_mix?.mix_pdv_grupo?.mix_grupo);
+  const mix = com && mixPdvGrupo > 0 ? mixPdvGrupo : data?.realizado_mix?.realizado;
+  const pb = (v) => (com ? undefined : v);
   return {
     escopo: data?.escopo_rotas?.e_gerente ? 'Empresa' : 'Sua equipe',
+    comPdv: com,
     itens: [
-      indicador('financeiro', 'Faturamento', 'moeda', data?.realizado_financeiro?.valor, obj.financeiro, data?.realizado_financeiro?.percentual_cobertura),
-      indicador('peso', 'Peso', 'kg', data?.realizado_peso?.realizado, obj.objetivo_peso, data?.realizado_peso?.percentual),
-      indicador('mix', 'Mix de itens', 'qtd', data?.realizado_mix?.realizado, obj.objetivo_mix, data?.realizado_mix?.percentual),
-      indicador('positivacao', 'Positivação', 'qtd', data?.positivacao?.realizado, obj.objetivo_positivacao, data?.positivacao?.percentual),
+      indicador('financeiro', 'Faturamento', 'moeda', num(data?.realizado_financeiro?.valor) + num(tot?.valor), obj.financeiro, pb(data?.realizado_financeiro?.percentual_cobertura)),
+      indicador('peso', 'Peso', 'kg', num(data?.realizado_peso?.realizado) + num(tot?.peso), obj.objetivo_peso, pb(data?.realizado_peso?.percentual)),
+      indicador('mix', 'Mix de itens', 'qtd', mix, obj.objetivo_mix, pb(data?.realizado_mix?.percentual)),
+      indicador('positivacao', 'Positivação', 'qtd', num(data?.positivacao?.realizado) + (com ? num(data?.positivacao?.cupons_pdv) : 0), obj.objetivo_positivacao, pb(data?.positivacao?.percentual)),
     ],
   };
 }
@@ -74,7 +87,7 @@ export function statusDe(percentual, esperado) {
 // O backend usa "or 1.0" para evitar divisão por zero; 1,00 significa "sem dado".
 const valorReal = (v) => (num(v) > 1 ? num(v) : 0);
 
-export function extrairEvolucao(data, { visao, codFuncionario }) {
+export function extrairEvolucao(data, { visao, codFuncionario, pdv }) {
   const individual = visao === 'individual' && data?.minha_visao;
   let atual;
   let anoAnterior;
@@ -95,6 +108,12 @@ export function extrairEvolucao(data, { visao, codFuncionario }) {
     anoAnteriorMes = valorReal(v.ano_anterior_agregado_mes?.ValorLiquido);
   }
 
+  if (pdv) {
+    const p = individual ? pdv.minha : pdv.total;
+    atual += num(p?.valor);
+    anoAnterior += num(p?.anoAnterior);
+  }
+
   return {
     atual,
     anoAnterior,
@@ -103,11 +122,11 @@ export function extrairEvolucao(data, { visao, codFuncionario }) {
   };
 }
 
-export function extrairAlocacao(data, { visao, codFuncionario }) {
+export function extrairAlocacao(data, { visao, codFuncionario, pdv }) {
   const m = data?.minha_visao;
   if (visao === 'individual' && m) {
     const linha = linhaDoVendedor(data, codFuncionario);
-    const faturado = num(m.realizado_financeiro);
+    const faturado = num(m.realizado_financeiro) + num(pdv?.minha?.valor);
     const preVenda = num(linha?.PreVenda_Valor);
     const objetivo = num(m.objetivo_financeiro);
     const alocado = faturado + preVenda;
@@ -115,12 +134,16 @@ export function extrairAlocacao(data, { visao, codFuncionario }) {
   }
 
   const pv = data?.['pre-venda'] || {};
-  const faturado = num(data?.realizado_financeiro?.valor);
+  const faturado = num(data?.realizado_financeiro?.valor) + num(pdv?.total?.valor);
   const preVenda = num(pv.valor_prevenda);
   const objetivo = num(data?.objetivo?.financeiro);
-  const alocado = num(pv.valor_alocado) || faturado + preVenda;
+  const alocado = pdv ? faturado + preVenda : num(pv.valor_alocado) || faturado + preVenda;
   const cobertura =
-    pv.percentual_prevenda_alocado != null ? num(pv.percentual_prevenda_alocado) : objetivo > 0 ? (alocado / objetivo) * 100 : 0;
+    !pdv && pv.percentual_prevenda_alocado != null
+      ? num(pv.percentual_prevenda_alocado)
+      : objetivo > 0
+        ? (alocado / objetivo) * 100
+        : 0;
   return { faturado, preVenda, alocado, objetivo, cobertura };
 }
 
@@ -170,41 +193,73 @@ function pctProjetado(p, objetivo) {
 
 /**
  * Projeção de fechamento do período (só faz sentido no mês corrente).
- * Usa a projeção de ROTAS para o financeiro, coerente com o resto do app.
+ * Sem PDV usa a projeção de ROTAS; com PDV usa a projeção do total (rotas + PDV),
+ * como o web.
  */
-export function extrairProjecao(data, { visao, codFuncionario }) {
+export function extrairProjecao(data, { visao, codFuncionario, pdv }) {
   const m = data?.minha_visao;
 
   if (visao === 'individual' && m) {
-    const linha = linhaDoVendedor(data, codFuncionario);
-    return projecaoDaLinha(data, linha, {
-      fin: m.objetivo_financeiro,
-      peso: m.objetivo_peso,
-      mix: m.objetivo_mix,
-      pos: m.objetivo_positivacao,
-    }, m.realizado_financeiro);
+    const linha = linhaDoVendedor(data, codFuncionario ?? m.cod_funcionario);
+    return projecaoDaLinha(
+      data,
+      linha,
+      { fin: m.objetivo_financeiro, peso: m.objetivo_peso, mix: m.objetivo_mix, pos: m.objetivo_positivacao },
+      m.realizado_financeiro,
+      { pdv: !!pdv }
+    );
   }
 
   const p = data?.projecao_empresa;
   if (!p) return null;
   const o = data?.objetivo || {};
+  const objetivos = { fin: o.financeiro, peso: o.objetivo_peso, mix: o.objetivo_mix, pos: o.objetivo_positivacao };
+
+  let fin = p.financeiro_rotas;
+  let realizado = num(data?.realizado_financeiro?.valor);
+
+  if (pdv) {
+    // Igual ao web: com PDV a projeção da área é a soma das projeções (rotas + PDV) de cada
+    // vendedor contra a meta real de cada um, em vez de dividir o total pela meta de rotas.
+    realizado += num(pdv.total?.valor);
+    let somaProj = 0;
+    let somaVel = 0;
+    let somaMeta = 0;
+    for (const l of data?.vendas?.vendas_por_vendedor || []) {
+      const t = l?.projecoes_detalhadas?.financeiro_total;
+      if (!t) continue;
+      const proj = num(t.projecao_final);
+      const ating = num(t.atingimento_projetado);
+      somaProj += proj;
+      somaVel += num(t.velocidade_diaria);
+      if (ating > 0) somaMeta += (proj / ating) * 100;
+    }
+    if (somaProj > 0) {
+      fin = { projecao_final: somaProj, velocidade_diaria: somaVel };
+      if (somaMeta > 0) objetivos.fin = somaMeta;
+    } else {
+      fin = p.financeiro || fin;
+    }
+  }
+
   return montarProjecao(data, {
-    finRotas: p.financeiro_rotas,
-    realizado: num(data?.realizado_financeiro?.valor),
-    objetivos: { fin: o.financeiro, peso: o.objetivo_peso, mix: o.objetivo_mix, pos: o.objetivo_positivacao },
-    pPeso: p.peso_rotas || p.peso,
+    fin,
+    realizado,
+    objetivos,
+    pPeso: pdv ? p.peso : p.peso_rotas || p.peso,
     pMix: p.mix?.projecao || p.mix,
     pPos: p.positivacao,
   });
 }
 
 /** Projeção de um vendedor a partir da linha dele em vendas_por_vendedor. */
-export function projecaoDaLinha(data, linha, objetivos, realizadoPadrao) {
+export function projecaoDaLinha(data, linha, objetivos, realizadoPadrao, { pdv = false } = {}) {
   const d = linha?.projecoes_detalhadas;
   if (!d) return null;
+  const realizadoRotas = num(linha?.venda_rotas ?? linha?.ValorLiquido ?? realizadoPadrao);
   return montarProjecao(data, {
-    finRotas: d.financeiro_rotas,
-    realizado: num(linha?.venda_rotas ?? linha?.ValorLiquido ?? realizadoPadrao),
+    fin: pdv ? d.financeiro_total : d.financeiro_rotas,
+    realizado: pdv ? realizadoRotas + num(linha?.venda_pdv) : realizadoRotas,
     objetivos,
     pPeso: d.peso,
     pMix: d.mix,
@@ -212,19 +267,19 @@ export function projecaoDaLinha(data, linha, objetivos, realizadoPadrao) {
   });
 }
 
-function montarProjecao(data, { finRotas, realizado, objetivos, pPeso, pMix, pPos }) {
-  if (!finRotas) return null;
+function montarProjecao(data, { fin, realizado, objetivos, pPeso, pMix, pPos }) {
+  if (!fin) return null;
 
   const objetivo = num(objetivos.fin);
-  const valorFinal = num(finRotas.projecao_final);
-  const dias = diasUteis(data, finRotas, realizado);
+  const valorFinal = num(fin.projecao_final);
+  const dias = diasUteis(data, fin, realizado);
   const falta = Math.max(objetivo - realizado, 0);
 
   return {
     valorFinal,
     objetivo,
     percentualFinal: objetivo > 0 ? (valorFinal / objetivo) * 100 : null,
-    ritmoDia: num(finRotas.velocidade_diaria),
+    ritmoDia: num(fin.velocidade_diaria),
     necessarioDia: dias ? (dias.restantes > 0 ? falta / dias.restantes : falta) : null,
     dias,
     outros: [
