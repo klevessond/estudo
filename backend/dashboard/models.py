@@ -70,6 +70,13 @@ class Profile(models.Model):
     transportador_aux = models.BooleanField(default=False)
     vendedor = models.BooleanField(default=False)
     cobrador = models.BooleanField(default=False)
+    # Visão espelhada: se preenchido, o usuário enxerga o sistema "como se fosse" este
+    # CodFuncionario (papéis, escopo de vendedores/áreas, campanhas). Não aparece no
+    # cadastro de usuários; só se define pelo Django admin. cod_funcionario continua
+    # sendo o vínculo próprio (único) do usuário.
+    visao_cod_funcionario = models.IntegerField(
+        'Ver o sistema como o funcionário (espelho)', null=True, blank=True,
+        help_text='Ex.: 4 = mesma visão do gerente de código 4.')
 
     def __str__(self):
         return f'Perfil de {self.user.username} (Func: {self.cod_funcionario})'

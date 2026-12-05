@@ -40,6 +40,21 @@ def get_role_context(user: User) -> RoleContext:
         roles=[],
     )
 
+    # Visão espelhada: assume papéis, código e UG do funcionário espelhado.
+    visao = getattr(p, "visao_cod_funcionario", None)
+    if visao:
+        rc.cod_funcionario = visao
+        alvo = (type(p).objects.filter(cod_funcionario=visao).first()
+                if p is not None else None)
+        if alvo is not None:
+            rc.is_supervisor = b(alvo.supervisor)
+            rc.is_vendedor = b(alvo.vendedor)
+            rc.is_motorista = b(alvo.transportador)
+            rc.is_aux_motorista = b(alvo.transportador_aux)
+            rc.is_entregador = b(alvo.entregador)
+            rc.is_cobrador = b(alvo.cobrador)
+            rc.cod_unid_gestora = alvo.cod_unid_gestora
+
     roles = []
     if rc.is_admin: roles.append("admin")
     if rc.is_supervisor: roles.append("supervisor")

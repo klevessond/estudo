@@ -52,7 +52,8 @@ class HasAnyRole(BasePermission):
 #                 como CodGerente no ERP (a mesma regra usada por /api/me/).
 # ---------------------------------------------------------------------------
 def eh_supervisor(user):
-    return bool(getattr(getattr(user, "profile", None), "supervisor", False))
+    # via contexto de papéis, para respeitar a visão espelhada do Profile
+    return bool(get_role_context(user).is_supervisor)
 
 
 def eh_gerente(user):
