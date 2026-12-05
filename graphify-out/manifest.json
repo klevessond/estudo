@@ -54,10 +54,10 @@
     "semantic_hash": "1dcc20020607ec405d9ca105ce34c645"
   },
   "backend/dashboard/db_conn.py": {
-    "mtime": 1770772644.0,
-    "seen": 1791385991.4092772,
-    "ast_hash": "331caaafe22723de5f2d1cb3dbfc2a63",
-    "semantic_hash": "331caaafe22723de5f2d1cb3dbfc2a63"
+    "mtime": 1795798122.8054485,
+    "seen": 1795880626.6721852,
+    "ast_hash": "391d03fa6e1f6b351959215974f78ac8",
+    "semantic_hash": ""
   },
   "backend/dashboard/management/__init__.py": {
     "mtime": 1783541529.781369,
@@ -90,10 +90,10 @@
     "semantic_hash": "76d03e5633535d864704815f234e0931"
   },
   "backend/dashboard/models.py": {
-    "mtime": 1795397554.7033114,
-    "seen": 1795410382.3654306,
-    "ast_hash": "2ac4e15950d91b74de24309741218f57",
-    "semantic_hash": "2ac4e15950d91b74de24309741218f57"
+    "mtime": 1795880489.1086447,
+    "seen": 1795880626.6721988,
+    "ast_hash": "d7d6899a1d8486b46af2c4d629acc1dc",
+    "semantic_hash": ""
   },
   "backend/dashboard/permissions.py": {
     "mtime": 1795397554.7033114,
@@ -108,9 +108,9 @@
     "semantic_hash": "473a58ef9ca8dbda4fbcee0937598677"
   },
   "backend/dashboard/serializers.py": {
-    "mtime": 1795397554.7033114,
-    "seen": 1795410382.3654375,
-    "ast_hash": "bce11769517d0d541f58262bbb05af7a",
+    "mtime": 1795880489.1086447,
+    "seen": 1795880626.6722047,
+    "ast_hash": "b0f69014c3e3a587cab703a0521f5cae",
     "semantic_hash": ""
   },
   "backend/dashboard/services/__init__.py": {
@@ -132,10 +132,10 @@
     "semantic_hash": "280e3d56bc9fdbd811249ef23131cee2"
   },
   "backend/dashboard/services/indicadores/cache_mes.py": {
-    "mtime": 1780677155.9795735,
-    "seen": 1791385991.4093437,
-    "ast_hash": "36bc0f2dd6234ac50cccdd4b6a5a9207",
-    "semantic_hash": "36bc0f2dd6234ac50cccdd4b6a5a9207"
+    "mtime": 1795798122.8054485,
+    "seen": 1795880626.672213,
+    "ast_hash": "c4c09983a995c8460cc84b620a6a7349",
+    "semantic_hash": ""
   },
   "backend/dashboard/services/indicadores/cache_utils.py": {
     "mtime": 1770772644.0,
@@ -150,10 +150,10 @@
     "semantic_hash": "19ad9daf0c8d46b0c817daed78ccde3d"
   },
   "backend/dashboard/services/indicadores/campanhas_service.py": {
-    "mtime": 1795397554.7033114,
-    "seen": 1795410382.3654535,
-    "ast_hash": "9965f4c20bb0bfeba9e0bf385272b27c",
-    "semantic_hash": "9965f4c20bb0bfeba9e0bf385272b27c"
+    "mtime": 1795880489.1086447,
+    "seen": 1795880626.672219,
+    "ast_hash": "c98baddac2dc7db808b1aea4f4239bc2",
+    "semantic_hash": ""
   },
   "backend/dashboard/services/indicadores/info_service.py": {
     "mtime": 1770772644.0,
@@ -168,10 +168,10 @@
     "semantic_hash": "9c6941b36e2be9880c36afbc5479dc76"
   },
   "backend/dashboard/services/indicadores/pdv_mix_service.py": {
-    "mtime": 1777606137.2551107,
-    "seen": 1791385991.4093635,
-    "ast_hash": "590fdf7b0eaacb0414cfcfec4d97434e",
-    "semantic_hash": "590fdf7b0eaacb0414cfcfec4d97434e"
+    "mtime": 1795798122.8094485,
+    "seen": 1795880626.672225,
+    "ast_hash": "c5e5361b40fb80955cafe8c689574c6f",
+    "semantic_hash": ""
   },
   "backend/dashboard/services/indicadores/pdv_service.py": {
     "mtime": 1795397554.7033114,
@@ -192,9 +192,9 @@
     "semantic_hash": "5a42a2f44ae2d7235a0153e420281701"
   },
   "backend/dashboard/services/indicadores/rotas_simples.py": {
-    "mtime": 1795397554.7073114,
-    "seen": 1795410382.3654683,
-    "ast_hash": "7e5214c6d164a44ab33e7aacba7cb9da",
+    "mtime": 1795809669.915789,
+    "seen": 1795880626.672233,
+    "ast_hash": "2188a02c1609b8bb92dd655a2ae81521",
     "semantic_hash": ""
   },
   "backend/dashboard/services/indicadores/ruptura_service.py": {
@@ -240,9 +240,9 @@
     "semantic_hash": ""
   },
   "backend/dashboard/urls.py": {
-    "mtime": 1795397554.7073114,
-    "seen": 1795410382.3654857,
-    "ast_hash": "b6e1fae3ad1567ef121304dbadd5d848",
+    "mtime": 1795880489.1086447,
+    "seen": 1795880626.6722486,
+    "ast_hash": "90b018f2b1983bdc0de273a6109d0086",
     "semantic_hash": ""
   },
   "backend/dashboard/views/__init__.py": {
@@ -384,9 +384,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/metricard/CardsColaborador.jsx": {
-    "mtime": 1795397554.7353113,
-    "seen": 1795410382.3655708,
-    "ast_hash": "2a5515efca0b50b1895bb309e7b251f3",
+    "mtime": 1795880489.1166449,
+    "seen": 1795880626.6723294,
+    "ast_hash": "962c6d246f7bda7df722032bd83b2913",
     "semantic_hash": ""
   },
   "frontend/src/components/metricard/CardsDetalhadosVendedor.jsx": {
@@ -402,9 +402,9 @@
     "semantic_hash": "df6520628e9c20bb90a8ab859e812fe7"
   },
   "frontend/src/components/metricard/IndicativosDeVenda.jsx": {
-    "mtime": 1795397554.7393115,
-    "seen": 1795410382.3655763,
-    "ast_hash": "7ff3c2154b08caaf69e815a1fbfd37ea",
+    "mtime": 1795880489.1206448,
+    "seen": 1795880626.6723354,
+    "ast_hash": "431c0533756aa8fbcfb4691b49ada07d",
     "semantic_hash": ""
   },
   "frontend/src/components/metricard/IndicativosTabelaVendedor.jsx": {
@@ -456,9 +456,9 @@
     "semantic_hash": ""
   },
   "frontend/src/components/pages/campanhas/GerenciarCampanhas.jsx": {
-    "mtime": 1795397554.7393115,
-    "seen": 1795410382.3655992,
-    "ast_hash": "9c18ab3da408d2fd69b59943e4777ff4",
+    "mtime": 1795880489.1206448,
+    "seen": 1795880626.672361,
+    "ast_hash": "b9c2875643c67460f179cc22946474e8",
     "semantic_hash": ""
   },
   "frontend/src/components/pages/register/CacheAdminSection.jsx": {
@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "backend/dashboard/views/campanhas_views.py": {
-    "mtime": 1795397554.7073114,
-    "seen": 1795410382.3654947,
-    "ast_hash": "e32d579a33c42bf7ca4833026c0f92c3",
+    "mtime": 1795880489.1086447,
+    "seen": 1795880626.6722567,
+    "ast_hash": "f2814d7a3f889fd8d0959e3f993ed8bf",
     "semantic_hash": ""
   },
   "database/converter_schema.py": {
@@ -552,9 +552,9 @@
     "semantic_hash": "bcda1375fc13155b277e2226d400dcbb"
   },
   "frontend/src/components/metricard/CardsCampanhas.jsx": {
-    "mtime": 1795397554.7353113,
-    "seen": 1795410382.3655684,
-    "ast_hash": "efe7a6d25c6fd5dca7925eb747829200",
+    "mtime": 1795880489.1166449,
+    "seen": 1795880626.6723275,
+    "ast_hash": "5460ea73edc4ae57d4df20b94b8074b8",
     "semantic_hash": ""
   },
   "backend/dashboard/views/_helpers.py": {
@@ -684,9 +684,9 @@
     "semantic_hash": ""
   },
   "frontend/src/services/campanhasApi.js": {
-    "mtime": 1795397554.7433114,
-    "seen": 1795410382.3656237,
-    "ast_hash": "c51b0751f5b5b3ad0171a4afeffb0151",
+    "mtime": 1795880489.1246448,
+    "seen": 1795880626.6723855,
+    "ast_hash": "6e11d3bb328c6d06cbac7dfe2dfcd948",
     "semantic_hash": ""
   },
   "frontend/src/services/indicadoresApi.js": {
@@ -711,6 +711,18 @@
     "mtime": 1795397554.7433114,
     "seen": 1795410382.3656325,
     "ast_hash": "6181d78ec7ba5a6189cfda51a668a9c4",
+    "semantic_hash": ""
+  },
+  "frontend/src/utils/pdfBase.js": {
+    "mtime": 1795880489.1246448,
+    "seen": 1795880626.6723976,
+    "ast_hash": "1220cf153441492c369e535d17bb4909",
+    "semantic_hash": ""
+  },
+  "frontend/src/utils/pdfCampanha.js": {
+    "mtime": 1795880489.1246448,
+    "seen": 1795880626.6723995,
+    "ast_hash": "4a6f1dacbf5f7517b80066a0b35a9b4c",
     "semantic_hash": ""
   },
   "frontend/package-lock.json": {
