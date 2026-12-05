@@ -37,11 +37,17 @@ export default function Indicadores() {
     buscar,
     esperado,
     codsDaVisao,
+    temPdv,
+    usarPdv,
+    setUsarPdv,
+    pdv,
+    pdvCarregando,
+    erroPdv,
   } = usePainel();
 
   const painel = useMemo(() => {
     if (!dados) return null;
-    const opc = { visao, codFuncionario };
+    const opc = { visao, codFuncionario, pdv };
     return {
       resumo: extrairResumo(dados, opc),
       projecao: periodo.chave === 'mes_atual' ? extrairProjecao(dados, opc) : null,
@@ -50,7 +56,7 @@ export default function Indicadores() {
       evolucao: extrairEvolucao(dados, opc),
       ruptura: extrairRuptura(dados, opc),
     };
-  }, [dados, visao, codFuncionario, periodo, esperado]);
+  }, [dados, visao, codFuncionario, periodo, esperado, pdv]);
   const resumo = painel?.resumo;
   const temVisaoIndividual = !!dados?.minha_visao;
   const individual = visao === 'individual';
@@ -93,6 +99,21 @@ export default function Indicadores() {
         )}
       </View>
 
+      {temPdv && (
+        <View style={{ marginTop: -6, marginBottom: 16 }}>
+          <Segmentado
+            opcoes={[
+              { valor: 'com', rotulo: 'Rotas + PDV' },
+              { valor: 'sem', rotulo: 'Só rotas' },
+            ]}
+            valor={usarPdv ? 'com' : 'sem'}
+            aoMudar={(v) => setUsarPdv(v === 'com')}
+          />
+          {pdvCarregando && <Text style={s.legenda}>Somando as vendas de PDV…</Text>}
+          {erroPdv && usarPdv && <Text style={[s.legenda, { color: cores.ruim }]}>PDV indisponível agora: {erroPdv}</Text>}
+        </View>
+      )}
+
       {carregando && !dados ? (
         <View style={s.estado}>
           <ActivityIndicator size="large" color={cores.marca} />
@@ -109,7 +130,7 @@ export default function Indicadores() {
       ) : resumo ? (
         <>
           {carregando && <ActivityIndicator color={cores.marca} style={{ marginBottom: 8 }} />}
-          <Text style={s.escopo}>{resumo.escopo}</Text>
+          <Text style={s.escopo}>{resumo.escopo}{resumo.comPdv ? ' · rotas + PDV' : ''}</Text>
           <View style={s.painel}>
             {resumo.itens.map((item, i) => (
               <IndicadorLinha

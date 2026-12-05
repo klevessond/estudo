@@ -4,6 +4,7 @@ import { useAuth } from './auth';
 import { criarPeriodo } from '../lib/periodos';
 import { esperadoDoPeriodo } from '../lib/indicadores';
 import { linhasDeVendedores } from '../lib/vendedores';
+import { montarPdv } from '../lib/pdv';
 
 // Período escolhido + o /api/Indicadores/ dele, compartilhados pela tela inicial,
 // pela lista de vendedores e pelo detalhe de cada vendedor (um só carregamento).
@@ -22,6 +23,13 @@ export function PainelProvider({ children }) {
   const [erro, setErro] = useState(null);
   const pedidoAtual = useRef(0);
 
+  // PDV (cupom): só quem tem UG de loja (ou é gerente) tem; começa ligado, como no web.
+  const [temPdv, setTemPdv] = useState(false);
+  const [usarPdv, setUsarPdv] = useState(true);
+  const [pdvDados, setPdvDados] = useState(null);
+  const [erroPdv, setErroPdv] = useState(null);
+  const pedidoPdv = useRef(0);
+
   const periodo = useMemo(() => criarPeriodo(chavePeriodo), [chavePeriodo]);
 
   // Troca de usuário: volta ao padrão do novo perfil e descarta os dados do anterior.
@@ -29,6 +37,20 @@ export function PainelProvider({ children }) {
     setVisao(lidera ? 'equipe' : 'individual');
     setDados(null);
   }, [codFuncionario, lidera]);
+
+  useEffect(() => {
+    setTemPdv(false);
+    setPdvDados(null);
+    if (!logado) return;
+    let ativo = true;
+    api
+      .get('/indicadores/minha-ug/')
+      .then(({ data }) => ativo && setTemPdv(!!data?.tem_pdv))
+      .catch(() => {});
+    return () => {
+      ativo = false;
+    };
+  }, [logado, codFuncionario]);
 
   const buscar = useCallback(
     async (puxou = false) => {
@@ -55,8 +77,43 @@ export function PainelProvider({ children }) {
     buscar();
   }, [buscar]);
 
+  // Busca o PDV do período depois que as rotas chegaram (precisa da lista de vendedores).
+  useEffect(() => {
+    if (!logado || !temPdv || !dados) {
+      setPdvDados(null);
+      return;
+    }
+    const meuPedido = ++pedidoPdv.current;
+    const cods = new Set();
+    for (const l of dados?.vendas?.vendas_por_vendedor || []) cods.add(Number(l.codcampo));
+    for (const o of dados?.objetivos_vendedores || []) cods.add(Number(o.vendedor_id));
+    if (codFuncionario) cods.add(Number(codFuncionario));
+    const lista = [...cods].filter((n) => Number.isFinite(n) && n > 0);
+    const params = { de: periodo.de, ate: periodo.ate };
+
+    setErroPdv(null);
+    setPdvDados(null);
+    Promise.all([
+      api.get('/indicadores/pdv/', { params }),
+      lista.length
+        ? api.get('/indicadores/pdv-por-vendedor/', { params: { ...params, vendedores: lista.join(',') } })
+        : Promise.resolve({ data: {} }),
+    ])
+      .then(([a, b]) => {
+        if (meuPedido === pedidoPdv.current) setPdvDados(montarPdv(a.data, b.data));
+      })
+      .catch((err) => {
+        if (meuPedido !== pedidoPdv.current) return;
+        setPdvDados(null);
+        setErroPdv(mensagemDeErro(err));
+      });
+  }, [logado, temPdv, dados, periodo, codFuncionario]);
+
+  const pdv = temPdv && usarPdv ? pdvDados : null;
+  const pdvCarregando = temPdv && usarPdv && !pdvDados && !erroPdv && !!dados;
+
   const derivados = useMemo(() => {
-    const vendedores = dados ? linhasDeVendedores(dados) : [];
+    const vendedores = dados ? linhasDeVendedores(dados, { pdv }) : [];
     // Vendedores do escopo do usuário (o backend já limitou quem vem no payload).
     const escopo = dados?.escopo_rotas?.vendedores_escopo;
     const codsEquipe =
@@ -68,7 +125,7 @@ export function PainelProvider({ children }) {
       codsDaVisao,
       esperado: dados ? esperadoDoPeriodo(dados, periodo) : periodo.esperado,
     };
-  }, [dados, visao, codFuncionario, periodo]);
+  }, [dados, visao, codFuncionario, periodo, pdv]);
 
   const valor = useMemo(
     () => ({
@@ -83,9 +140,15 @@ export function PainelProvider({ children }) {
       atualizando,
       erro,
       buscar,
+      temPdv,
+      usarPdv,
+      setUsarPdv,
+      pdv,
+      pdvCarregando,
+      erroPdv,
       ...derivados,
     }),
-    [periodo, chavePeriodo, visao, lidera, dados, carregando, atualizando, erro, buscar, derivados]
+    [periodo, chavePeriodo, visao, lidera, dados, carregando, atualizando, erro, buscar, temPdv, usarPdv, pdv, pdvCarregando, erroPdv, derivados]
   );
 
   return <PainelCtx.Provider value={valor}>{children}</PainelCtx.Provider>;
