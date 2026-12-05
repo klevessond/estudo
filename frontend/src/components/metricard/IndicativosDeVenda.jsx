@@ -362,6 +362,9 @@ const IndicadoresCards = ({
 
   const [rawData, setRawData] = useState(null);
   const [somarArea, setSomarArea] = useState(false); // false: individual, true: soma da área
+  // PDV dos vendedores do(s) supervisor(es) filtrado(s) pelo gerente ({valor, peso}) ou null (sem filtro).
+  // Quando há filtro, o PDV do card vem daqui (zera se o supervisor não tem venda PDV).
+  const [pdvFiltroSup, setPdvFiltroSup] = useState(null);
   const [dataEscopoAtual, setDataEscopoAtual] = useState(null);
 
   const [ugUsuario, setUgUsuario] = useState(null);
@@ -991,9 +994,11 @@ if (Array.isArray(data?.vendas?.vendas_por_vendedor)) {
       onPDVResumoChange(null);
       return;
     }
-    const valorSel = somarAreaAtual ? pdvValorArea ?? 0 : pdvValorUG ?? 0;
-    const pesoSel = somarAreaAtual ? pdvPesoArea ?? 0 : pdvPesoUG ?? 0;
-    const label = somarAreaAtual
+    const valorSel = pdvFiltroSup ? pdvFiltroSup.valor : somarAreaAtual ? pdvValorArea ?? 0 : pdvValorUG ?? 0;
+    const pesoSel = pdvFiltroSup ? pdvFiltroSup.peso : somarAreaAtual ? pdvPesoArea ?? 0 : pdvPesoUG ?? 0;
+    const label = pdvFiltroSup
+      ? 'Supervisão filtrada'
+      : somarAreaAtual
       ? 'Soma da Área'
       : ugUsuario
       ? `UG ${ugUsuario}`
@@ -1135,9 +1140,12 @@ if (Array.isArray(data?.vendas?.vendas_por_vendedor)) {
         setValorPDVBase(valorAll);
         setPesoPDVBase(pesoAll);
 
-        const valorSel = somarArea ? valorAll : valorUG;
-        const pesoSel = somarArea ? pesoAll : pesoUG;
-        const valorAASel = somarArea ? valorAAAll : valorAAUG;
+        const valorSel = pdvFiltroSup ? pdvFiltroSup.valor : somarArea ? valorAll : valorUG;
+        const pesoSel = pdvFiltroSup ? pdvFiltroSup.peso : somarArea ? pesoAll : pesoUG;
+        // sem PDV no filtro => sem PDV no ano anterior também
+        const valorAASel = pdvFiltroSup && !(pdvFiltroSup.valor > 0)
+          ? 0
+          : somarArea ? valorAAAll : valorAAUG;
 
         atualizarValoresPDV(valorSel || 0, pesoSel || 0, valorAASel || 0);
       } catch (err) {
@@ -1165,9 +1173,11 @@ if (Array.isArray(data?.vendas?.vendas_por_vendedor)) {
           pdvPesoUG != null &&
           pdvValorAAUG != null)
       ) {
-        const valorSel = somarArea ? pdvValorArea : pdvValorUG;
-        const pesoSel = somarArea ? pdvPesoArea : pdvPesoUG;
-        const valorAASel = somarArea ? pdvValorAAArea : pdvValorAAUG;
+        const valorSel = pdvFiltroSup ? pdvFiltroSup.valor : somarArea ? pdvValorArea : pdvValorUG;
+        const pesoSel = pdvFiltroSup ? pdvFiltroSup.peso : somarArea ? pdvPesoArea : pdvPesoUG;
+        const valorAASel = pdvFiltroSup && !(pdvFiltroSup.valor > 0)
+          ? 0
+          : somarArea ? pdvValorAAArea : pdvValorAAUG;
         atualizarValoresPDV(valorSel || 0, pesoSel || 0, valorAASel || 0);
       } else {
         fetchPDV();
@@ -1192,6 +1202,7 @@ if (Array.isArray(data?.vendas?.vendas_por_vendedor)) {
     pdvPesoArea,
     pdvValorAAUG,
     pdvValorAAArea,
+    pdvFiltroSup,
   ]);
 
   // ===== Evolução (considerando PDV quando ativo) =====
@@ -1710,6 +1721,16 @@ const applySupervisaoFromRaw = (data, selecionadas) => {
   
     ? data
     : filtrarPorSupervisao(data, selecionadas);
+  // PDV do filtro: soma só dos vendedores do(s) supervisor(es) selecionado(s)
+  if (selecionadas && selecionadas.length > 0) {
+    const lv = filtrado.vendas?.vendas_por_vendedor || [];
+    setPdvFiltroSup({
+      valor: sumAreas(lv, "venda_pdv"),
+      peso: sumAreas(lv, "peso_pdv"),
+    });
+  } else {
+    setPdvFiltroSup(null);
+  }
   // Se tivermos filtro ativo, somamos as projeções individuais para substituir o 'projecao_empresa' global.
   if (selecionadas && selecionadas.length > 0) {
       const listaVend = filtrado.vendas?.vendas_por_vendedor || [];
