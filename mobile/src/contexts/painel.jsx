@@ -5,6 +5,7 @@ import { criarPeriodo } from '../lib/periodos';
 import { esperadoDoPeriodo } from '../lib/indicadores';
 import { linhasDeVendedores } from '../lib/vendedores';
 import { montarPdv } from '../lib/pdv';
+import { areasDeSupervisao, filtrarPorSupervisores } from '../lib/filtro';
 
 // Período escolhido + o /api/Indicadores/ dele, compartilhados pela tela inicial,
 // pela lista de vendedores e pelo detalhe de cada vendedor (um só carregamento).
@@ -17,7 +18,9 @@ export function PainelProvider({ children }) {
 
   const [chavePeriodo, setChavePeriodo] = useState('mes_atual');
   const [visao, setVisao] = useState(lidera ? 'equipe' : 'individual');
-  const [dados, setDados] = useState(null);
+  const [dadosBrutos, setDados] = useState(null);
+  // Gerente: códigos das áreas de supervisão escolhidas (vazio = empresa toda).
+  const [supervisoresSel, setSupervisoresSel] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [atualizando, setAtualizando] = useState(false);
   const [erro, setErro] = useState(null);
@@ -36,6 +39,7 @@ export function PainelProvider({ children }) {
   useEffect(() => {
     setVisao(lidera ? 'equipe' : 'individual');
     setDados(null);
+    setSupervisoresSel([]);
   }, [codFuncionario, lidera]);
 
   useEffect(() => {
@@ -79,14 +83,14 @@ export function PainelProvider({ children }) {
 
   // Busca o PDV do período depois que as rotas chegaram (precisa da lista de vendedores).
   useEffect(() => {
-    if (!logado || !temPdv || !dados) {
+    if (!logado || !temPdv || !dadosBrutos) {
       setPdvDados(null);
       return;
     }
     const meuPedido = ++pedidoPdv.current;
     const cods = new Set();
-    for (const l of dados?.vendas?.vendas_por_vendedor || []) cods.add(Number(l.codcampo));
-    for (const o of dados?.objetivos_vendedores || []) cods.add(Number(o.vendedor_id));
+    for (const l of dadosBrutos?.vendas?.vendas_por_vendedor || []) cods.add(Number(l.codcampo));
+    for (const o of dadosBrutos?.objetivos_vendedores || []) cods.add(Number(o.vendedor_id));
     if (codFuncionario) cods.add(Number(codFuncionario));
     const lista = [...cods].filter((n) => Number.isFinite(n) && n > 0);
     const params = { de: periodo.de, ate: periodo.ate };
@@ -107,10 +111,18 @@ export function PainelProvider({ children }) {
         setPdvDados(null);
         setErroPdv(mensagemDeErro(err));
       });
-  }, [logado, temPdv, dados, periodo, codFuncionario]);
+  }, [logado, temPdv, dadosBrutos, periodo, codFuncionario]);
 
-  const pdv = temPdv && usarPdv ? pdvDados : null;
-  const pdvCarregando = temPdv && usarPdv && !pdvDados && !erroPdv && !!dados;
+  const pdvBruto = temPdv && usarPdv ? pdvDados : null;
+  const pdvCarregando = temPdv && usarPdv && !pdvDados && !erroPdv && !!dadosBrutos;
+
+  // Filtro por supervisor: todas as telas passam a enxergar só os vendedores escolhidos.
+  const areas = useMemo(() => areasDeSupervisao(dadosBrutos), [dadosBrutos]);
+  const { dados, pdv } = useMemo(
+    () => filtrarPorSupervisores(dadosBrutos, supervisoresSel, pdvBruto),
+    [dadosBrutos, supervisoresSel, pdvBruto]
+  );
+  const filtrando = areas.length > 0 && supervisoresSel.length > 0;
 
   const derivados = useMemo(() => {
     const vendedores = dados ? linhasDeVendedores(dados, { pdv }) : [];
@@ -136,6 +148,10 @@ export function PainelProvider({ children }) {
       setVisao,
       lidera,
       dados,
+      areas,
+      supervisoresSel,
+      setSupervisoresSel,
+      filtrando,
       carregando,
       atualizando,
       erro,
@@ -148,7 +164,7 @@ export function PainelProvider({ children }) {
       erroPdv,
       ...derivados,
     }),
-    [periodo, chavePeriodo, visao, lidera, dados, carregando, atualizando, erro, buscar, temPdv, usarPdv, pdv, pdvCarregando, erroPdv, derivados]
+    [periodo, chavePeriodo, visao, lidera, dados, areas, supervisoresSel, filtrando, carregando, atualizando, erro, buscar, temPdv, usarPdv, pdv, pdvCarregando, erroPdv, derivados]
   );
 
   return <PainelCtx.Provider value={valor}>{children}</PainelCtx.Provider>;
