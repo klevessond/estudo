@@ -17,9 +17,9 @@ export default function Vendedor() {
   const cod = Number(lerTexto(params.cod));
   const { me } = useAuth();
   const { router, abrirDetalhe } = useNavegar();
-  const { dados, periodo, esperado, carregando, atualizando, erro, buscar } = usePainel();
+  const { dados, periodo, esperado, carregando, atualizando, erro, buscar, pdv } = usePainel();
 
-  const v = useMemo(() => (dados ? resumoDoVendedor(dados, cod) : null), [dados, cod]);
+  const v = useMemo(() => (dados ? resumoDoVendedor(dados, cod, { pdv }) : null), [dados, cod, pdv]);
   const nome = v ? nomeCompleto(v.nome) : '';
   const vendedores = [cod];
   const abrir = (tipo) => abrirDetalhe(tipo, { vendedores, escopo: nome });

@@ -1,7 +1,8 @@
 // Linhas por vendedor a partir de /api/Indicadores/ (vendas.vendas_por_vendedor +
-// objetivos_vendedores). Mesmas regras da tabela por vendedor do web: números de
-// rotas, cobertura = faturado / objetivo, e some quem não tem meta nem movimento.
+// objetivos_vendedores). Mesmas regras da tabela por vendedor do web: rotas (+ PDV
+// quando `pdv` é passado), cobertura = faturado / objetivo, e some quem não tem meta nem movimento.
 import { linhaDoVendedor, projecaoDaLinha } from './indicadores';
+import { pdvDoVendedor } from './pdv';
 
 const num = (v) => {
   const n = Number(v);
@@ -33,22 +34,27 @@ function objetivosPorCod(data) {
   return mapa;
 }
 
-function montarLinha(linha, obj) {
-  const faturado = num(linha?.ValorLiquido);
+function montarLinha(linha, obj, pdv) {
+  const cod = linha?.codcampo ?? obj?.vendedor_id;
+  const doPdv = pdv ? pdvDoVendedor(pdv, cod) : { valor: 0, peso: 0 };
+  const faturado = num(linha?.ValorLiquido) + doPdv.valor;
   const preVenda = num(linha?.PreVenda_Valor);
   const objetivo = num(obj?.objetivo_financeiro);
-  const peso = num(linha?.PesoTotal);
+  const peso = num(linha?.PesoTotal) + doPdv.peso;
   const objPeso = num(obj?.objetivo_peso);
-  const mix = num(linha?.Mix);
+  const mixPdv = num(linha?.mix_pdv?.mix ?? linha?.mix_pdv_realizado);
+  const mix = pdv && mixPdv > 0 ? mixPdv : num(linha?.Mix);
   const objMix = num(obj?.objetivo_mix);
-  const positivacao = num(linha?.Positivacao_Realizado ?? linha?.pos_rotas ?? linha?.QtdClientes);
+  const posRotas = num(linha?.Positivacao_Realizado ?? linha?.pos_rotas ?? linha?.QtdClientes);
+  const positivacao = pdv ? posRotas + num(linha?.pos_cupons_pdv) : posRotas;
   const objPositivacao = num(obj?.objetivo_positivacao);
   const nome = (linha?.Campo || obj?.nome_vendedor || '').trim();
 
   return {
-    cod: Number(linha?.codcampo ?? obj?.vendedor_id),
+    cod: Number(cod),
     nome,
     curto: nomeCurto(nome),
+    pdv: doPdv.valor,
     faturado,
     preVenda,
     alocado: faturado + preVenda,
@@ -65,10 +71,10 @@ function montarLinha(linha, obj) {
   };
 }
 
-export function linhasDeVendedores(data) {
+export function linhasDeVendedores(data, { pdv } = {}) {
   const objetivos = objetivosPorCod(data);
   return (data?.vendas?.vendas_por_vendedor || [])
-    .map((l) => montarLinha(l, objetivos.get(String(l.codcampo))))
+    .map((l) => montarLinha(l, objetivos.get(String(l.codcampo)), pdv))
     .filter((v) => {
       const movimento = Math.abs(v.faturado) + Math.abs(v.preVenda) + Math.abs(v.peso);
       const temMeta = v.objetivo > 0 || v.objPeso > 0 || v.objMix > 0 || v.objPositivacao > 0;
@@ -77,11 +83,11 @@ export function linhasDeVendedores(data) {
 }
 
 /** Tudo o que o detalhe de um vendedor mostra, sem nova chamada à API. */
-export function resumoDoVendedor(data, cod) {
+export function resumoDoVendedor(data, cod, { pdv } = {}) {
   const linhaBruta = linhaDoVendedor(data, cod);
   const obj = objetivosPorCod(data).get(String(cod));
   if (!linhaBruta && !obj) return null;
-  const v = montarLinha(linhaBruta || { codcampo: cod }, obj);
+  const v = montarLinha(linhaBruta || { codcampo: cod }, obj, pdv);
 
   const ind = (chave, rotulo, unidade, realizado, objetivo) => ({
     chave,
@@ -105,7 +111,8 @@ export function resumoDoVendedor(data, cod) {
       data,
       linhaBruta,
       { fin: v.objetivo, peso: v.objPeso, mix: v.objMix, pos: v.objPositivacao },
-      v.faturado
+      v.faturado,
+      { pdv: !!pdv }
     ),
   };
 }
