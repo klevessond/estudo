@@ -524,6 +524,7 @@ class IndicadoresView(APIView):
                 
                 vend["venda_rotas"] = val_rotas
                 vend["venda_pdv"] = val_pdv
+                vend["peso_pdv"] = peso_pdv
                 vend["venda_total_geral"] = total_fin
                 vend["pos_rotas"] = pos_rotas   
                 vend["pos_cupons_pdv"] = qtd_cupons_pdv
