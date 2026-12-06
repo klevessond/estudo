@@ -47,6 +47,9 @@ function somaProjecoes(lista) {
 export function filtrarPorSupervisores(data, escolhidas, pdv) {
   const sel = (escolhidas || []).map(String);
   const todas = data?.escopo_rotas?.areas_supervisao;
+  if (data?.escopo_rotas?.e_supervisor && !data?.escopo_rotas?.e_gerente) {
+    return ajustarSupervisorLogado(data, pdv);
+  }
   if (!data || !sel.length || !data?.escopo_rotas?.e_gerente || !Array.isArray(todas)) {
     return { dados: data, pdv };
   }
@@ -69,9 +72,11 @@ export function filtrarPorSupervisores(data, escolhidas, pdv) {
     objetivo_positivacao: objArea('objetivo_positivacao_area', somar(objetivosDosVendedores, 'objetivo_positivacao')),
   };
 
-  const venda = somar(lista, 'ValorLiquido');
+  const vendaLinhas = somar(lista, 'ValorLiquido');
+  // Igual ao web: a venda do card vem da soma das áreas (venda_realizada_area).
+  const venda = areas.some((a) => a?.venda_realizada_area != null) ? somar(areas, 'venda_realizada_area') : vendaLinhas;
   const pesoReal = somar(lista, 'PesoTotal');
-  const mixReal = somar(lista, 'Mix');
+
   const pos = lista.reduce((acc, l) => acc + num(l?.Positivacao_Realizado ?? l?.pos_rotas ?? l?.QtdClientes), 0);
   const cupons = somar(lista, 'pos_cupons_pdv');
   const preVenda = areas.some((a) => a?.pre_venda_area != null) ? somar(areas, 'pre_venda_area') : somar(lista, 'PreVenda_Valor');
@@ -83,8 +88,23 @@ export function filtrarPorSupervisores(data, escolhidas, pdv) {
     .filter((i) => cods.has(String(i.CodVendedor)))
     .reduce((acc, i) => acc + num(i.Valor_liquido_total), 0);
 
-  // O mix de PDV só é confiável para uma área (não dá para somar mix de áreas diferentes).
-  const mixPdvArea = areas.length === 1 ? areas[0]?.mix_pdv_grupo : null;
+  // Mix NÃO é aditivo (itens distintos). Mesma regra do web:
+  //  - rotas: soma do mix de cada área (mix_realizado_area, já distinto por área);
+  //  - com PDV: mix de PDV da área (1 área), da empresa (todas) ou o maior (várias); se a área
+  //    não tem PDV, cai no mix de rotas dela. Nunca soma o mix dos vendedores.
+  const mixRotasAreas = somar(areas, 'mix_realizado_area');
+  let mixReal = mixRotasAreas;
+  if (pdv) {
+    if (areas.length === 1) {
+      mixReal = num(areas[0]?.mix_pdv_grupo?.mix) || num(areas[0]?.mix_realizado_area);
+    } else if (areas.length === todas.length) {
+      mixReal = num(data?.projecao_empresa?.mix_pdv_empresa?.mix);
+    } else {
+      mixReal = Math.max(0, ...areas.map((a) => num(a?.mix_pdv_grupo?.mix)));
+    }
+    if (!mixReal) mixReal = mixRotasAreas;
+  }
+  if (!mixReal) mixReal = num(data?.realizado_mix?.realizado);
 
   const proj = somaProjecoes(lista);
   const p = data.projecao_empresa || {};
@@ -122,7 +142,7 @@ export function filtrarPorSupervisores(data, escolhidas, pdv) {
       ...(data.realizado_mix || {}),
       realizado: mixReal,
       percentual: div(mixReal, objetivo.objetivo_mix) * 100,
-      mix_pdv_grupo: mixPdvArea ? { mix_grupo: num(mixPdvArea.mix) } : null,
+      mix_pdv_grupo: null,
     },
     positivacao: {
       ...(data.positivacao || {}),
@@ -141,6 +161,7 @@ export function filtrarPorSupervisores(data, escolhidas, pdv) {
     },
     projecao_empresa: {
       ...p,
+      mix_pdv_empresa: null,
       financeiro: { ...(p.financeiro || {}), projecao_final: proj.fin, velocidade_diaria: proj.vel },
       financeiro_rotas: { ...(p.financeiro_rotas || {}), projecao_final: proj.finRotas, velocidade_diaria: proj.velRotas },
       peso: { ...(p.peso || {}), projecao_final: proj.peso },
@@ -166,4 +187,29 @@ export function filtrarPorSupervisores(data, escolhidas, pdv) {
     : pdv;
 
   return { dados, pdv: pdvFiltrado };
+}
+
+/**
+ * Supervisor logado: o backend manda o PDV e os cupons da EMPRESA inteira. Para ele, vale só o
+ * dos vendedores do escopo dele (zera se não têm PDV), igual ao filtro do gerente.
+ */
+function ajustarSupervisorLogado(data, pdv) {
+  const lista = data?.vendas?.vendas_por_vendedor || [];
+  const valorPdv = somar(lista, 'venda_pdv');
+  return {
+    dados: {
+      ...data,
+      positivacao: { ...(data.positivacao || {}), cupons_pdv: somar(lista, 'pos_cupons_pdv') },
+    },
+    pdv: pdv
+      ? {
+          ...pdv,
+          total: {
+            valor: valorPdv,
+            peso: somar(lista, 'peso_pdv'),
+            anoAnterior: valorPdv > 0 ? num(pdv.total?.anoAnterior) : 0,
+          },
+        }
+      : pdv,
+  };
 }

@@ -53,7 +53,8 @@ export function extrairResumo(data, { visao, codFuncionario, pdv }) {
 
   const obj = data?.objetivo || {};
   const tot = pdv?.total;
-  const mixPdvGrupo = num(data?.realizado_mix?.mix_pdv_grupo?.mix_grupo);
+  const mixPdvGrupo =
+    num(data?.realizado_mix?.mix_pdv_grupo?.mix_grupo) || num(data?.projecao_empresa?.mix_pdv_empresa?.mix);
   const mix = com && mixPdvGrupo > 0 ? mixPdvGrupo : data?.realizado_mix?.realizado;
   const pb = (v) => (com ? undefined : v);
   return {
